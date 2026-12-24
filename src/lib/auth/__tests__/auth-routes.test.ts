@@ -1,0 +1,582 @@
+import { NextRequest } from "next/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+type MockCookieEntry = {
+  name: string;
+  value: string;
+  options: Record<string, unknown>;
+};
+
+type MockSetAll = (
+  cookiesToSet: MockCookieEntry[],
+  headers?: Record<string, string>,
+) => void;
+
+const mockAuth = {
+  signInWithOtp: vi.fn(),
+  verifyOtp: vi.fn(),
+  exchangeCodeForSession: vi.fn(),
+  signOut: vi.fn(),
+  getUser: vi.fn(),
+  getSession: vi.fn(),
+};
+
+const mockMaybeSingle = vi.fn();
+const mockEq = vi.fn(() => ({ maybeSingle: mockMaybeSingle }));
+const mockSelect = vi.fn(() => ({ eq: mockEq }));
+const mockFrom = vi.fn(() => ({ select: mockSelect }));
+
+let lastServerCookies: {
+  getAll: () => Array<{ name: string; value: string }>;
+  setAll?: MockSetAll;
+} | null = null;
+
+const mockCreateServerClient = vi.fn(
+  (
+    _url: string,
+    _key: string,
+    options: {
+      cookies: {
+        getAll: () => Array<{ name: string; value: string }>;
+        setAll?: MockSetAll;
+      };
+    },
+  ) => {
+    lastServerCookies = options.cookies;
+    return {
+      auth: mockAuth,
+      from: mockFrom,
+    };
+  },
+);
+
+const mockCreateBrowserClient = vi.fn(() => ({
+  auth: mockAuth,
+}));
+
+const mockCreateClient = vi.fn(() => ({
+  auth: mockAuth,
+}));
+
+const mockCookieStore = {
+  getAll: vi.fn(() => [] as Array<{ name: string; value: string }>),
+  set: vi.fn(),
+};
+
+vi.mock("@supabase/ssr", () => ({
+  createServerClient: (...args: unknown[]) =>
+    mockCreateServerClient(...(args as Parameters<typeof mockCreateServerClient>)),
+  createBrowserClient: (...args: unknown[]) =>
+    mockCreateBrowserClient(...(args as Parameters<typeof mockCreateBrowserClient>)),
+}));
+
+vi.mock("@supabase/supabase-js", () => ({
+  createClient: (...args: unknown[]) =>
+    mockCreateClient(...(args as Parameters<typeof mockCreateClient>)),
+}));
+
+vi.mock("next/headers", () => ({
+  cookies: vi.fn(async () => mockCookieStore),
+}));
+
+import { POST as otpPost } from "@/app/api/auth/otp/route";
+import { GET as callbackGet } from "@/app/auth/callback/route";
+import { getCurrentStudent } from "@/lib/auth/session";
+import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { updateSession } from "@/lib/supabase/proxy";
+import {
+  createServerSupabaseClient,
+  createServiceRoleClient,
+} from "@/lib/supabase/server";
+import { config as proxyConfig, proxy } from "@/proxy";
+
+const ORIGINAL_ENV = { ...process.env };
+
+function setTestSupabaseEnv() {
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example-project.supabase.co";
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_test_key";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_service_role_test_key";
+}
+
+function makeJsonRequest(body: unknown): NextRequest {
+  return new NextRequest("https://pinjam.test/api/auth/otp", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  lastServerCookies = null;
+  mockCookieStore.getAll.mockReturnValue([]);
+  setTestSupabaseEnv();
+});
+
+afterEach(() => {
+  process.env = { ...ORIGINAL_ENV };
+});
+
+describe("Supabase client env validation", () => {
+  it("throws clear Indonesian error when browser public env vars are missing", () => {
+    delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    expect(() => createBrowserSupabaseClient()).toThrow(/Supabase/i);
+    expect(mockCreateBrowserClient).not.toHaveBeenCalled();
+  });
+
+  it("throws clear Indonesian error when server public env vars are missing", async () => {
+    delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    await expect(createServerSupabaseClient()).rejects.toThrow(/Supabase/i);
+    expect(mockCreateServerClient).not.toHaveBeenCalled();
+  });
+
+  it("throws clear Indonesian error when service role key is missing", () => {
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    expect(() => createServiceRoleClient()).toThrow(/SUPABASE_SERVICE_ROLE_KEY/);
+    expect(mockCreateClient).not.toHaveBeenCalled();
+  });
+
+  it("creates service role client without session persistence or auto refresh", () => {
+    createServiceRoleClient();
+    expect(mockCreateClient).toHaveBeenCalledWith(
+      "https://example-project.supabase.co",
+      "sb_secret_service_role_test_key",
+      {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+        },
+      },
+    );
+  });
+});
+
+describe("POST /api/auth/otp", () => {
+  it("returns 400 and never calls signInWithOtp for non-UMS email", async () => {
+    const response = await otpPost(
+      makeJsonRequest({ action: "send", email: "user@gmail.com" }),
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(json.error).toContain("@student.ums.ac.id");
+    expect(mockCreateServerClient).not.toHaveBeenCalled();
+    expect(mockAuth.signInWithOtp).not.toHaveBeenCalled();
+  });
+
+  it("normalizes UMS email, calls signInWithOtp, and returns 200", async () => {
+    mockAuth.signInWithOtp.mockResolvedValue({ data: {}, error: null });
+
+    const response = await otpPost(
+      makeJsonRequest({
+        action: "send",
+        email: "  L200250268@Student.UMS.ac.id ",
+      }),
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.ok).toBe(true);
+    expect(json.email).toBe("l200250268@student.ums.ac.id");
+    expect(mockAuth.signInWithOtp).toHaveBeenCalledWith({
+      email: "l200250268@student.ums.ac.id",
+      options: { shouldCreateUser: true },
+    });
+    expect(response.headers.get("cache-control")).toContain("no-store");
+  });
+
+  it("returns 429 when Supabase Auth rate-limits OTP sending", async () => {
+    mockAuth.signInWithOtp.mockResolvedValue({
+      data: {},
+      error: { status: 429, code: "over_email_send_rate_limit", message: "rate limit" },
+    });
+
+    const response = await otpPost(
+      makeJsonRequest({
+        action: "send",
+        email: "l200250268@student.ums.ac.id",
+      }),
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(429);
+    expect(json.error).toBeTruthy();
+  });
+
+  it("returns 400 for malformed JSON body or unknown action", async () => {
+    const badJsonReq = new NextRequest("https://pinjam.test/api/auth/otp", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{broken",
+    });
+    const badJsonRes = await otpPost(badJsonReq);
+    expect(badJsonRes.status).toBe(400);
+
+    const badActionRes = await otpPost(
+      makeJsonRequest({ action: "reset", email: "l200250268@student.ums.ac.id" }),
+    );
+    expect(badActionRes.status).toBe(400);
+    expect(mockAuth.signInWithOtp).not.toHaveBeenCalled();
+    expect(mockAuth.verifyOtp).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 and never calls verifyOtp for non-UMS email or invalid token", async () => {
+    const nonUmsRes = await otpPost(
+      makeJsonRequest({
+        action: "verify",
+        email: "user@gmail.com",
+        token: "123456",
+      }),
+    );
+    expect(nonUmsRes.status).toBe(400);
+
+    const badTokenRes = await otpPost(
+      makeJsonRequest({
+        action: "verify",
+        email: "l200250268@student.ums.ac.id",
+        token: "12ab56",
+      }),
+    );
+    expect(badTokenRes.status).toBe(400);
+    expect(mockAuth.verifyOtp).not.toHaveBeenCalled();
+  });
+
+  it("verifies OTP, attaches auth cookies and anti-cache headers on 200", async () => {
+    mockAuth.verifyOtp.mockImplementation(async () => {
+      lastServerCookies?.setAll?.(
+        [
+          {
+            name: "sb-auth-token",
+            value: "session-value",
+            options: { path: "/", httpOnly: true, sameSite: "lax" },
+          },
+        ],
+        {
+          "Cache-Control": "private, no-cache, no-store, must-revalidate, max-age=0",
+          Expires: "0",
+          Pragma: "no-cache",
+        },
+      );
+      return {
+        data: {
+          user: { id: "user-1", email: "l200250268@student.ums.ac.id" },
+        },
+        error: null,
+      };
+    });
+
+    const response = await otpPost(
+      makeJsonRequest({
+        action: "verify",
+        email: "L200250268@Student.UMS.ac.id",
+        token: "123456",
+      }),
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.ok).toBe(true);
+    expect(json.userId).toBe("user-1");
+    expect(mockAuth.verifyOtp).toHaveBeenCalledWith({
+      email: "l200250268@student.ums.ac.id",
+      token: "123456",
+      type: "email",
+    });
+    expect(response.cookies.get("sb-auth-token")?.value).toBe("session-value");
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    expect(response.headers.get("pragma")).toBe("no-cache");
+  });
+
+  it("signs out and returns 403 if verifyOtp returns a non-UMS user email", async () => {
+    mockAuth.verifyOtp.mockResolvedValue({
+      data: {
+        user: { id: "user-bad", email: "outsider@gmail.com" },
+      },
+      error: null,
+    });
+    mockAuth.signOut.mockResolvedValue({ error: null });
+
+    const response = await otpPost(
+      makeJsonRequest({
+        action: "verify",
+        email: "l200250268@student.ums.ac.id",
+        token: "123456",
+      }),
+    );
+    expect(response.status).toBe(403);
+    expect(mockAuth.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns 401 when verifyOtp fails", async () => {
+    mockAuth.verifyOtp.mockResolvedValue({
+      data: { user: null },
+      error: { message: "Token has expired or is invalid" },
+    });
+
+    const response = await otpPost(
+      makeJsonRequest({
+        action: "verify",
+        email: "l200250268@student.ums.ac.id",
+        token: "123456",
+      }),
+    );
+    expect(response.status).toBe(401);
+  });
+});
+
+describe("GET /auth/callback", () => {
+  it("redirects to /masuk?error=auth_failed when code is missing", async () => {
+    const request = new NextRequest("https://pinjam.test/auth/callback?next=/donasi");
+    const response = await callbackGet(request);
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(
+      "https://pinjam.test/masuk?error=auth_failed",
+    );
+    expect(mockAuth.exchangeCodeForSession).not.toHaveBeenCalled();
+  });
+
+  it("signs out, clears cookies, and redirects to invalid_domain for non-UMS Google account", async () => {
+    mockAuth.exchangeCodeForSession.mockImplementation(async () => {
+      lastServerCookies?.setAll?.(
+        [
+          {
+            name: "sb-auth-token",
+            value: "temporary-non-ums-session",
+            options: { path: "/", httpOnly: true },
+          },
+        ],
+        {
+          "Cache-Control": "private, no-cache, no-store, must-revalidate, max-age=0",
+        },
+      );
+      return {
+        data: {
+          user: { id: "user-non-ums", email: "someone@gmail.com" },
+        },
+        error: null,
+      };
+    });
+    mockAuth.signOut.mockImplementation(async () => {
+      lastServerCookies?.setAll?.(
+        [
+          {
+            name: "sb-auth-token",
+            value: "",
+            options: { path: "/", maxAge: 0 },
+          },
+        ],
+        {},
+      );
+      return { error: null };
+    });
+
+    const request = new NextRequest(
+      "https://pinjam.test/auth/callback?code=oauth-code-123&next=/kembalikan",
+    );
+    const response = await callbackGet(request);
+
+    expect(mockAuth.exchangeCodeForSession).toHaveBeenCalledWith("oauth-code-123");
+    expect(mockAuth.signOut).toHaveBeenCalledTimes(1);
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(
+      "https://pinjam.test/masuk?error=invalid_domain",
+    );
+    expect(response.cookies.get("sb-auth-token")?.value).toBe("");
+    expect(response.headers.get("cache-control")).toContain("no-store");
+  });
+
+  it("sanitizes next=//evil.com to / for valid UMS accounts and attaches auth cookies", async () => {
+    mockAuth.exchangeCodeForSession.mockImplementation(async () => {
+      lastServerCookies?.setAll?.(
+        [
+          {
+            name: "sb-auth-token",
+            value: "valid-ums-session",
+            options: { path: "/", httpOnly: true },
+          },
+        ],
+        {
+          "Cache-Control": "private, no-cache, no-store, must-revalidate, max-age=0",
+        },
+      );
+      return {
+        data: {
+          user: { id: "user-ums", email: "l200250268@student.ums.ac.id" },
+        },
+        error: null,
+      };
+    });
+
+    const request = new NextRequest(
+      "https://pinjam.test/auth/callback?code=oauth-code-456&next=//evil.com",
+    );
+    const response = await callbackGet(request);
+
+    expect(mockAuth.signOut).not.toHaveBeenCalled();
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe("https://pinjam.test/");
+    expect(response.cookies.get("sb-auth-token")?.value).toBe("valid-ums-session");
+  });
+
+  it("preserves safe internal next path for valid UMS accounts", async () => {
+    mockAuth.exchangeCodeForSession.mockResolvedValue({
+      data: {
+        user: { id: "user-ums", email: "l200250268@student.ums.ac.id" },
+      },
+      error: null,
+    });
+
+    const request = new NextRequest(
+      "https://pinjam.test/auth/callback?code=oauth-code-789&next=/kembalikan?tab=1",
+    );
+    const response = await callbackGet(request);
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(
+      "https://pinjam.test/kembalikan?tab=1",
+    );
+  });
+
+  it("redirects to /masuk?error=auth_failed when exchangeCodeForSession fails", async () => {
+    mockAuth.exchangeCodeForSession.mockResolvedValue({
+      data: { user: null },
+      error: { message: "invalid grant" },
+    });
+
+    const request = new NextRequest(
+      "https://pinjam.test/auth/callback?code=bad-code",
+    );
+    const response = await callbackGet(request);
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(
+      "https://pinjam.test/masuk?error=auth_failed",
+    );
+  });
+});
+
+describe("getCurrentStudent", () => {
+  it("uses auth.getUser() and returns null when unauthenticated", async () => {
+    mockAuth.getUser.mockResolvedValue({ data: { user: null }, error: null });
+
+    const student = await getCurrentStudent();
+
+    expect(student).toBeNull();
+    expect(mockAuth.getUser).toHaveBeenCalledTimes(1);
+    expect(mockAuth.getSession).not.toHaveBeenCalled();
+    expect(mockFrom).not.toHaveBeenCalled();
+  });
+
+  it("returns null for non-UMS authenticated user without querying profiles", async () => {
+    mockAuth.getUser.mockResolvedValue({
+      data: { user: { id: "user-non-ums", email: "outsider@gmail.com" } },
+      error: null,
+    });
+
+    const student = await getCurrentStudent();
+
+    expect(student).toBeNull();
+    expect(mockFrom).not.toHaveBeenCalled();
+  });
+
+  it("returns userId, normalized email, and matching profile row for valid UMS student", async () => {
+    const profile = {
+      id: "user-ums",
+      email: "l200250268@student.ums.ac.id",
+      nim: "l200250268",
+      full_name: "Mahasiswa Uji",
+      role: "student" as const,
+      created_at: "2026-12-24T00:00:00Z",
+    };
+    mockAuth.getUser.mockResolvedValue({
+      data: { user: { id: "user-ums", email: "L200250268@Student.UMS.ac.id" } },
+      error: null,
+    });
+    mockMaybeSingle.mockResolvedValue({ data: profile, error: null });
+
+    const student = await getCurrentStudent();
+
+    expect(mockFrom).toHaveBeenCalledWith("profiles");
+    expect(mockEq).toHaveBeenCalledWith("id", "user-ums");
+    expect(student).toEqual({
+      userId: "user-ums",
+      email: "l200250268@student.ums.ac.id",
+      profile,
+    });
+  });
+
+  it("returns null when profile row is missing", async () => {
+    mockAuth.getUser.mockResolvedValue({
+      data: { user: { id: "user-ums", email: "l200250268@student.ums.ac.id" } },
+      error: null,
+    });
+    mockMaybeSingle.mockResolvedValue({ data: null, error: null });
+
+    const student = await getCurrentStudent();
+
+    expect(student).toBeNull();
+  });
+});
+
+describe("updateSession and src/proxy.ts", () => {
+  it("skips Supabase client creation only when public env vars are missing", async () => {
+    delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const request = new NextRequest("https://pinjam.test/");
+    const response = await updateSession(request);
+
+    expect(response.status).toBe(200);
+    expect(mockCreateServerClient).not.toHaveBeenCalled();
+  });
+
+  it("refreshes cookies via auth.getUser() and preserves anti-cache headers across repeated setAll calls", async () => {
+    mockAuth.getUser.mockImplementation(async () => {
+      lastServerCookies?.setAll?.(
+        [
+          {
+            name: "sb-access-token",
+            value: "refreshed-access",
+            options: { path: "/", httpOnly: true },
+          },
+        ],
+        {
+          "Cache-Control": "private, no-cache, no-store, must-revalidate, max-age=0",
+          Expires: "0",
+          Pragma: "no-cache",
+        },
+      );
+      lastServerCookies?.setAll?.(
+        [
+          {
+            name: "sb-refresh-token",
+            value: "refreshed-refresh",
+            options: { path: "/", httpOnly: true },
+          },
+        ],
+        {},
+      );
+      return { data: { user: null }, error: null };
+    });
+
+    const request = new NextRequest("https://pinjam.test/kembalikan");
+    const response = await proxy(request);
+
+    expect(mockAuth.getUser).toHaveBeenCalledTimes(1);
+    expect(mockAuth.getSession).not.toHaveBeenCalled();
+    expect(response.cookies.get("sb-access-token")?.value).toBe("refreshed-access");
+    expect(response.cookies.get("sb-refresh-token")?.value).toBe("refreshed-refresh");
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    expect(response.headers.get("pragma")).toBe("no-cache");
+    expect(response.headers.get("expires")).toBe("0");
+  });
+
+  it("excludes static assets, service worker, manifest, and image extensions in config.matcher", () => {
+    const pattern = proxyConfig.matcher[0];
+    expect(pattern).toContain("_next/static");
+    expect(pattern).toContain("_next/image");
+    expect(pattern).toContain("favicon\\.ico");
+    expect(pattern).toContain("sw\\.js");
+    expect(pattern).toContain("manifest\\.webmanifest");
+    expect(pattern).toContain("svg|png|jpg|jpeg|gif|webp");
+  });
+});
