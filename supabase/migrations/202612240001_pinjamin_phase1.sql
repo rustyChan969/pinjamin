@@ -63,9 +63,13 @@ CREATE TABLE IF NOT EXISTS public.items (
     condition IN ('Baru', 'Baik / Layak Pakai', 'Cukup Baik')
   ),
   CONSTRAINT items_photo_url_http_check CHECK (
-    photo_url IS NULL OR photo_url ~* '^https?://'
+    photo_url IS NULL
+    OR (
+      char_length(photo_url) <= 2048
+      AND photo_url ~* '^https?://[^/?#[:space:][:cntrl:]]+([/?#][^[:space:][:cntrl:]]*)?$'
+    )
   ),
-  CONSTRAINT items_quantity_total_check CHECK (quantity_total >= 1),
+  CONSTRAINT items_quantity_total_check CHECK (quantity_total >= 1 AND quantity_total <= 100),
   CONSTRAINT items_quantity_available_check CHECK (quantity_available >= 0),
   CONSTRAINT items_quantity_quarantined_check CHECK (quantity_quarantined >= 0),
   CONSTRAINT items_quantity_sum_check CHECK (
@@ -74,7 +78,9 @@ CREATE TABLE IF NOT EXISTS public.items (
   CONSTRAINT items_status_check CHECK (
     status IN ('published', 'pending_review', 'archived')
   ),
-  CONSTRAINT items_location_label_nonempty_check CHECK (btrim(location_label) <> '')
+  CONSTRAINT items_location_label_nonempty_check CHECK (
+    char_length(btrim(location_label)) BETWEEN 1 AND 80
+  )
 );
 
 CREATE TABLE IF NOT EXISTS public.loans (
@@ -126,7 +132,11 @@ CREATE TABLE IF NOT EXISTS public.loan_items (
     return_notes IS NULL OR char_length(return_notes) <= 500
   ),
   CONSTRAINT loan_items_return_photo_url_http_check CHECK (
-    return_photo_url IS NULL OR return_photo_url ~* '^https?://'
+    return_photo_url IS NULL
+    OR (
+      char_length(return_photo_url) <= 2048
+      AND return_photo_url ~* '^https?://[^/?#[:space:][:cntrl:]]+([/?#][^[:space:][:cntrl:]]*)?$'
+    )
   ),
   CONSTRAINT loan_items_returned_state_check CHECK (
     (return_status = 'borrowed' AND return_condition IS NULL AND returned_at IS NULL)
@@ -254,10 +264,12 @@ CREATE POLICY items_insert_donation
     status = 'published'
     AND donor_id = (select auth.uid())
     AND quantity_total >= 1
+    AND quantity_total <= 100
     AND quantity_available = quantity_total
     AND quantity_quarantined = 0
     AND photo_url IS NOT NULL
-    AND photo_url ~* '^https?://'
+    AND char_length(photo_url) <= 2048
+    AND photo_url ~* '^https?://[^/?#[:space:][:cntrl:]]+([/?#][^[:space:][:cntrl:]]*)?$'
     AND EXISTS (
       SELECT 1
       FROM public.profiles p
@@ -455,7 +467,7 @@ BEGIN
   END IF;
 
   v_item_count := jsonb_array_length(p_items);
-  IF v_item_count < 1 THEN
+  IF v_item_count < 1 OR v_item_count > 20 THEN
     RAISE EXCEPTION 'INVALID_ITEMS' USING ERRCODE = 'P0001';
   END IF;
 
@@ -776,7 +788,7 @@ BEGIN
   END IF;
 
   v_return_count := jsonb_array_length(p_returns);
-  IF v_return_count < 1 THEN
+  IF v_return_count < 1 OR v_return_count > 3 THEN
     RAISE EXCEPTION 'INVALID_RETURN_ITEMS' USING ERRCODE = 'P0001';
   END IF;
 
@@ -816,7 +828,11 @@ BEGIN
       RAISE EXCEPTION 'INVALID_RETURN_ITEMS' USING ERRCODE = 'P0001';
     END IF;
     v_photo_url := NULLIF(btrim(COALESCE(v_elem->>'photo_url', '')), '');
-    IF v_photo_url IS NOT NULL AND v_photo_url !~* '^https?://' THEN
+    IF v_photo_url IS NOT NULL
+       AND (
+         char_length(v_photo_url) > 2048
+         OR v_photo_url !~* '^https?://[^/?#[:space:][:cntrl:]]+([/?#][^[:space:][:cntrl:]]*)?$'
+       ) THEN
       RAISE EXCEPTION 'INVALID_RETURN_ITEMS' USING ERRCODE = 'P0001';
     END IF;
   END LOOP;
