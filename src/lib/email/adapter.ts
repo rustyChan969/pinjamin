@@ -1,6 +1,7 @@
 import { getServerEnv } from "@/lib/config/env";
 
 const BREVO_SMTP_ENDPOINT = "https://api.brevo.com/v3/smtp/email";
+const BREVO_REQUEST_TIMEOUT_MS = 10_000;
 const DEFAULT_SENDER_NAME = "pinjam.in";
 
 export interface EmailRecipient {
@@ -105,6 +106,7 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
         accept: "application/json",
       },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(BREVO_REQUEST_TIMEOUT_MS),
     });
   } catch (error) {
     throw new EmailSendError("Tidak dapat terhubung ke layanan email Brevo.", undefined, {

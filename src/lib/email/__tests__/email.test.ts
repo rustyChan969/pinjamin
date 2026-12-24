@@ -13,6 +13,7 @@ import {
   buildReturnReceiptEmail,
   type EmailTemplate,
 } from "@/lib/email/templates";
+import { EMAIL_THEME } from "@/lib/email/theme";
 
 const EMOJI_REGEX = /\p{Extended_Pictographic}/u;
 
@@ -233,6 +234,29 @@ describe("email adapter (Brevo)", () => {
     globalThis.fetch = vi.fn().mockRejectedValue(new TypeError("fetch failed"));
 
     await expect(sendEmail(makeSampleSendInput())).rejects.toBeInstanceOf(EmailSendError);
+  });
+
+  it("passes an AbortSignal timeout to fetch and throws EmailSendError cleanly on timeout without leaking secrets", async () => {
+    process.env.BREVO_API_KEY = "xkeysib-timeout-secret";
+    process.env.EMAIL_FROM_ADDRESS = "noreply@example.test";
+
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValue(new DOMException("The operation was aborted due to timeout", "TimeoutError"));
+    globalThis.fetch = fetchMock;
+
+    let caught: unknown;
+    try {
+      await sendEmail(makeSampleSendInput());
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+    expect(caught).toBeInstanceOf(EmailSendError);
+    expect((caught as EmailSendError).message).not.toContain("xkeysib-timeout-secret");
   });
 });
 
@@ -509,5 +533,25 @@ describe("email templates", () => {
     expect(picEmail.htmlContent).toContain("Barang &quot;A&quot; &amp; &lt;b&gt;B&lt;/b&gt;");
     expect(picEmail.htmlContent).toContain("&lt;img src=x onerror=alert(1)&gt;");
     expect(picEmail.textContent).not.toContain("javascript:");
+  });
+
+  it("uses inkSecondary rather than inkMuted for detail-row labels on surfaceSubtle", () => {
+    const email = buildBorrowConfirmationEmail({
+      borrowerName: "Mahasiswa Uji",
+      nim: "a000000001",
+      loanCode: "TEST-601",
+      items: [{ name: "Kabel HDMI", quantity: 1 }],
+      dueDate: "2026-12-27",
+      rackLocation: "Rak Uji Ruang 1",
+      returnUrl: "https://example.test/kembalikan",
+    });
+
+    const labelCellMatch = email.htmlContent.match(
+      /<td[^>]*width:38%[^>]*>\s*Kode transaksi\s*<\/td>/,
+    );
+    expect(labelCellMatch).not.toBeNull();
+    const labelCellTag = labelCellMatch?.[0] ?? "";
+    expect(labelCellTag).toContain(`color:${EMAIL_THEME.inkSecondary}`);
+    expect(labelCellTag).not.toContain(`color:${EMAIL_THEME.inkMuted}`);
   });
 });

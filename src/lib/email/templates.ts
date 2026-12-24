@@ -161,7 +161,7 @@ function renderDetailRowsHtml(rows: DetailRow[]): string {
     .map(
       (row, index) => `
       <tr>
-        <td style="padding:10px 14px;border-top:${index === 0 ? "0" : `1px solid ${EMAIL_THEME.border}`};font-size:13px;color:${EMAIL_THEME.inkMuted};width:38%;vertical-align:top;">
+        <td style="padding:10px 14px;border-top:${index === 0 ? "0" : `1px solid ${EMAIL_THEME.border}`};font-size:13px;color:${EMAIL_THEME.inkSecondary};width:38%;vertical-align:top;">
           ${escapeHtml(row.label)}
         </td>
         <td style="padding:10px 14px;border-top:${index === 0 ? "0" : `1px solid ${EMAIL_THEME.border}`};font-size:14px;font-weight:600;color:${EMAIL_THEME.inkPrimary};vertical-align:top;${row.tabular ? "font-variant-numeric:tabular-nums;" : ""}">
