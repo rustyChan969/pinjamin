@@ -43,13 +43,16 @@ describe("email normalization, UMS domain validation, and NIM extraction", () =>
 describe("sanitizeNextPath", () => {
   it("preserves safe single-slash internal paths and query strings", () => {
     expect(sanitizeNextPath("/kembalikan")).toBe("/kembalikan");
+    expect(sanitizeNextPath("/kembalikan?tab=1")).toBe("/kembalikan?tab=1");
     expect(sanitizeNextPath("/donasi?step=preview")).toBe("/donasi?step=preview");
   });
 
-  it("blocks protocol-relative, absolute, backslash, and empty targets", () => {
+  it("blocks protocol-relative, absolute, backslash, control-char, and empty targets", () => {
     expect(sanitizeNextPath("//evil.com")).toBe("/");
     expect(sanitizeNextPath("https://evil.com")).toBe("/");
     expect(sanitizeNextPath("/\\evil.com")).toBe("/");
+    expect(sanitizeNextPath("/\t/evil.com")).toBe("/");
+    expect(sanitizeNextPath("/\u0000/evil.com")).toBe("/");
     expect(sanitizeNextPath("javascript:alert(1)")).toBe("/");
     expect(sanitizeNextPath("")).toBe("/");
     expect(sanitizeNextPath(null)).toBe("/");

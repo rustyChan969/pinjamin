@@ -36,12 +36,23 @@ export function extractNimFromEmail(email: string): string {
   return localPart.toUpperCase();
 }
 
+const INTERNAL_ORIGIN = "https://pinjam.invalid";
+const ASCII_CONTROL_CHAR_REGEX = /[\u0000-\u001f\u007f]/;
+
 export function sanitizeNextPath(next: string | null | undefined): string {
   const trimmed = next?.trim();
   if (!trimmed) {
     return "/";
   }
-  if (!/^\/(?![/\\])/.test(trimmed) || /[\r\n]/.test(trimmed)) {
+  if (!/^\/(?![/\\])/.test(trimmed) || ASCII_CONTROL_CHAR_REGEX.test(trimmed)) {
+    return "/";
+  }
+  try {
+    const resolved = new URL(trimmed, INTERNAL_ORIGIN);
+    if (resolved.origin !== INTERNAL_ORIGIN) {
+      return "/";
+    }
+  } catch {
     return "/";
   }
   return trimmed;
