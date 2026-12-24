@@ -10,6 +10,7 @@ import { isValidCalendarDate } from "./dates";
 
 const ESCAPED_UMS_DOMAIN = UMS_EMAIL_DOMAIN.replaceAll(".", "\\.");
 const UMS_STUDENT_EMAIL_REGEX = new RegExp(`^[a-z0-9._%+-]+@${ESCAPED_UMS_DOMAIN}$`);
+const VALID_EMAIL_REGEX = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/;
 
 const MAX_HTTP_URL_LENGTH = 2048;
 const STRICT_HTTP_URL_REGEX =
@@ -124,6 +125,10 @@ export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+export function isValidEmail(email: string): boolean {
+  return VALID_EMAIL_REGEX.test(normalizeEmail(email));
+}
+
 export function isUmsStudentEmail(email: string): boolean {
   return UMS_STUDENT_EMAIL_REGEX.test(normalizeEmail(email));
 }
@@ -159,12 +164,12 @@ export function sanitizeNextPath(next: string | null | undefined): string {
   return trimmed;
 }
 
-const umsEmailSchema = z
+const emailSchema = z
   .string()
   .trim()
-  .min(1, "Email kampus wajib diisi.")
+  .min(1, "Alamat email wajib diisi.")
   .transform(normalizeEmail)
-  .refine(isUmsStudentEmail, `Gunakan email kampus @${UMS_EMAIL_DOMAIN}.`);
+  .refine(isValidEmail, "Masukkan alamat email yang valid.");
 
 export const fullNameSchema = z
   .string({ error: "Nama lengkap wajib diisi." })
@@ -181,11 +186,11 @@ const httpUrlSchema = (emptyMessage: string, invalidMessage: string) =>
   z.string().trim().min(1, emptyMessage).refine(isHttpUrl, invalidMessage);
 
 export const otpRequestSchema = z.object({
-  email: umsEmailSchema,
+  email: emailSchema,
 });
 
 export const otpVerifySchema = z.object({
-  email: umsEmailSchema,
+  email: emailSchema,
   token: z
     .string()
     .trim()

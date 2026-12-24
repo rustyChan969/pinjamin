@@ -5,6 +5,7 @@ import {
   extractNimFromEmail,
   isOwnedStoragePhotoUrl,
   isUmsStudentEmail,
+  isValidEmail,
   normalizeEmail,
   otpRequestSchema,
   otpVerifySchema,
@@ -30,6 +31,14 @@ describe("email normalization, UMS domain validation, and NIM extraction", () =>
 
   it("extracts uppercase NIM from valid UMS student email", () => {
     expect(extractNimFromEmail("  L200250268@Student.UMS.ac.id ")).toBe("L200250268");
+  });
+
+  it("accepts general valid emails and rejects malformed emails in isValidEmail", () => {
+    expect(isValidEmail("  User.Name@Gmail.com ")).toBe(true);
+    expect(isValidEmail("l200250268@student.ums.ac.id")).toBe(true);
+    expect(isValidEmail("not-an-email")).toBe(false);
+    expect(isValidEmail("user@localhost")).toBe(false);
+    expect(isValidEmail("@gmail.com")).toBe(false);
   });
 
   it("rejects non-UMS and malformed emails", () => {
@@ -62,17 +71,31 @@ describe("sanitizeNextPath", () => {
 });
 
 describe("otp schemas", () => {
-  it("accepts and normalizes UMS email in otpRequestSchema", () => {
-    const result = otpRequestSchema.safeParse({ email: "  L200250268@Student.UMS.ac.id " });
-    expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data.email).toBe("l200250268@student.ums.ac.id");
+  it("accepts and normalizes Gmail and campus emails in otpRequestSchema", () => {
+    const campusResult = otpRequestSchema.safeParse({
+      email: "  L200250268@Student.UMS.ac.id ",
+    });
+    expect(campusResult.success).toBe(true);
+    if (campusResult.success) {
+      expect(campusResult.data.email).toBe("l200250268@student.ums.ac.id");
+    }
+
+    const gmailResult = otpRequestSchema.safeParse({
+      email: "  User.Test@Gmail.com ",
+    });
+    expect(gmailResult.success).toBe(true);
+    if (gmailResult.success) {
+      expect(gmailResult.data.email).toBe("user.test@gmail.com");
     }
   });
 
-  it("rejects non-UMS email in otpRequestSchema", () => {
-    const result = otpRequestSchema.safeParse({ email: "user@gmail.com" });
-    expect(result.success).toBe(false);
+  it("rejects malformed email in otpRequestSchema", () => {
+    expect(otpRequestSchema.safeParse({ email: "bukan-email" }).success).toBe(
+      false,
+    );
+    expect(otpRequestSchema.safeParse({ email: "user@localhost" }).success).toBe(
+      false,
+    );
   });
 
   it("validates 6-digit numeric OTP in otpVerifySchema", () => {

@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isUmsStudentEmail, sanitizeNextPath } from "@/lib/domain/validation";
+import { isValidEmail, sanitizeNextPath } from "@/lib/domain/validation";
 import { createRouteSupabaseClient } from "@/lib/supabase/server";
 
 function redirectWithoutCache(url: URL) {
@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  if (!isUmsStudentEmail(data.user.email ?? "")) {
+  if (!isValidEmail(data.user.email ?? "")) {
     const { error: signOutError } = await supabase.auth.signOut();
     if (signOutError) {
       await supabase.auth.signOut({ scope: "local" });

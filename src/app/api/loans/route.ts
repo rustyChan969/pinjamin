@@ -103,8 +103,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!student) {
     return jsonNoStore(
       {
-        error:
-          "Silakan masuk menggunakan email kampus @student.ums.ac.id terlebih dahulu.",
+        error: "Silakan masuk terlebih dahulu.",
         code: "UNAUTHENTICATED",
       },
       401,

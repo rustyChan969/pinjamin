@@ -152,34 +152,34 @@ describe("Supabase client env validation", () => {
 });
 
 describe("POST /api/auth/otp", () => {
-  it("returns 400 and never calls signInWithOtp for non-UMS email", async () => {
+  it("returns 400 and never calls signInWithOtp for malformed email", async () => {
     const response = await otpPost(
-      makeJsonRequest({ action: "send", email: "user@gmail.com" }),
+      makeJsonRequest({ action: "send", email: "bukan-email" }),
     );
     const json = await response.json();
 
     expect(response.status).toBe(400);
-    expect(json.error).toContain("@student.ums.ac.id");
+    expect(json.error).toContain("email");
     expect(mockCreateServerClient).not.toHaveBeenCalled();
     expect(mockAuth.signInWithOtp).not.toHaveBeenCalled();
   });
 
-  it("normalizes UMS email, calls signInWithOtp, and returns 200", async () => {
+  it("normalizes Gmail and UMS emails, calls signInWithOtp, and returns 200", async () => {
     mockAuth.signInWithOtp.mockResolvedValue({ data: {}, error: null });
 
     const response = await otpPost(
       makeJsonRequest({
         action: "send",
-        email: "  L200250268@Student.UMS.ac.id ",
+        email: "  User.Test@Gmail.com ",
       }),
     );
     const json = await response.json();
 
     expect(response.status).toBe(200);
     expect(json.ok).toBe(true);
-    expect(json.email).toBe("l200250268@student.ums.ac.id");
+    expect(json.email).toBe("user.test@gmail.com");
     expect(mockAuth.signInWithOtp).toHaveBeenCalledWith({
-      email: "l200250268@student.ums.ac.id",
+      email: "user.test@gmail.com",
       options: { shouldCreateUser: true },
     });
     expect(response.headers.get("cache-control")).toContain("no-store");
@@ -220,20 +220,20 @@ describe("POST /api/auth/otp", () => {
     expect(mockAuth.verifyOtp).not.toHaveBeenCalled();
   });
 
-  it("returns 400 and never calls verifyOtp for non-UMS email or invalid token", async () => {
-    const nonUmsRes = await otpPost(
+  it("returns 400 and never calls verifyOtp for malformed email or invalid token", async () => {
+    const malformedEmailRes = await otpPost(
       makeJsonRequest({
         action: "verify",
-        email: "user@gmail.com",
+        email: "not-an-email",
         token: "123456",
       }),
     );
-    expect(nonUmsRes.status).toBe(400);
+    expect(malformedEmailRes.status).toBe(400);
 
     const badTokenRes = await otpPost(
       makeJsonRequest({
         action: "verify",
-        email: "l200250268@student.ums.ac.id",
+        email: "user@gmail.com",
         token: "12ab56",
       }),
     );
@@ -287,10 +287,10 @@ describe("POST /api/auth/otp", () => {
     expect(response.headers.get("pragma")).toBe("no-cache");
   });
 
-  it("signs out and returns 403 if verifyOtp returns a non-UMS user email", async () => {
+  it("signs out and returns 403 if verifyOtp returns an invalid or missing user email", async () => {
     mockAuth.verifyOtp.mockResolvedValue({
       data: {
-        user: { id: "user-bad", email: "outsider@gmail.com" },
+        user: { id: "user-bad", email: "" },
       },
       error: null,
     });
@@ -299,7 +299,7 @@ describe("POST /api/auth/otp", () => {
     const response = await otpPost(
       makeJsonRequest({
         action: "verify",
-        email: "l200250268@student.ums.ac.id",
+        email: "user@gmail.com",
         token: "123456",
       }),
     );
@@ -307,13 +307,13 @@ describe("POST /api/auth/otp", () => {
     expect(mockAuth.signOut).toHaveBeenCalledTimes(1);
   });
 
-  it("falls back to local signOut and clears cookies when global signOut fails on non-UMS verifyOtp", async () => {
+  it("falls back to local signOut and clears cookies when global signOut fails on invalid email verifyOtp", async () => {
     mockAuth.verifyOtp.mockImplementation(async () => {
       lastServerCookies?.setAll?.(
         [
           {
             name: "sb-auth-token",
-            value: "temporary-non-ums-otp-session",
+            value: "temporary-invalid-otp-session",
             options: { path: "/", httpOnly: true },
           },
         ],
@@ -323,7 +323,7 @@ describe("POST /api/auth/otp", () => {
       );
       return {
         data: {
-          user: { id: "user-bad", email: "outsider@gmail.com" },
+          user: { id: "user-bad", email: "invalid-email" },
         },
         error: null,
       };
@@ -348,7 +348,7 @@ describe("POST /api/auth/otp", () => {
     const response = await otpPost(
       makeJsonRequest({
         action: "verify",
-        email: "l200250268@student.ums.ac.id",
+        email: "user@gmail.com",
         token: "123456",
       }),
     );
@@ -390,13 +390,13 @@ describe("GET /auth/callback", () => {
     expect(mockAuth.exchangeCodeForSession).not.toHaveBeenCalled();
   });
 
-  it("signs out, clears cookies, and redirects to invalid_domain for non-UMS Google account", async () => {
+  it("signs out, clears cookies, and redirects to invalid_domain when Google account has missing or invalid email", async () => {
     mockAuth.exchangeCodeForSession.mockImplementation(async () => {
       lastServerCookies?.setAll?.(
         [
           {
             name: "sb-auth-token",
-            value: "temporary-non-ums-session",
+            value: "temporary-invalid-session",
             options: { path: "/", httpOnly: true },
           },
         ],
@@ -406,7 +406,7 @@ describe("GET /auth/callback", () => {
       );
       return {
         data: {
-          user: { id: "user-non-ums", email: "someone@gmail.com" },
+          user: { id: "user-no-email", email: "" },
         },
         error: null,
       };
@@ -440,13 +440,13 @@ describe("GET /auth/callback", () => {
     expect(response.headers.get("cache-control")).toContain("no-store");
   });
 
-  it("falls back to local signOut and clears cookies when global signOut fails on non-UMS Google callback", async () => {
+  it("falls back to local signOut and clears cookies when global signOut fails on invalid email callback", async () => {
     mockAuth.exchangeCodeForSession.mockImplementation(async () => {
       lastServerCookies?.setAll?.(
         [
           {
             name: "sb-auth-token",
-            value: "temporary-non-ums-session",
+            value: "temporary-invalid-session",
             options: { path: "/", httpOnly: true },
           },
         ],
@@ -456,7 +456,7 @@ describe("GET /auth/callback", () => {
       );
       return {
         data: {
-          user: { id: "user-non-ums", email: "someone@gmail.com" },
+          user: { id: "user-invalid", email: "invalid-email" },
         },
         error: null,
       };
@@ -494,13 +494,13 @@ describe("GET /auth/callback", () => {
     expect(response.headers.get("cache-control")).toContain("no-store");
   });
 
-  it("sanitizes next=//evil.com to / for valid UMS accounts and attaches auth cookies", async () => {
+  it("sanitizes next=//evil.com to / for valid Gmail accounts and attaches auth cookies", async () => {
     mockAuth.exchangeCodeForSession.mockImplementation(async () => {
       lastServerCookies?.setAll?.(
         [
           {
             name: "sb-auth-token",
-            value: "valid-ums-session",
+            value: "valid-gmail-session",
             options: { path: "/", httpOnly: true },
           },
         ],
@@ -510,7 +510,7 @@ describe("GET /auth/callback", () => {
       );
       return {
         data: {
-          user: { id: "user-ums", email: "l200250268@student.ums.ac.id" },
+          user: { id: "user-gmail", email: "mahasiswa@gmail.com" },
         },
         error: null,
       };
@@ -524,7 +524,7 @@ describe("GET /auth/callback", () => {
     expect(mockAuth.signOut).not.toHaveBeenCalled();
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toBe("https://pinjam.test/");
-    expect(response.cookies.get("sb-auth-token")?.value).toBe("valid-ums-session");
+    expect(response.cookies.get("sb-auth-token")?.value).toBe("valid-gmail-session");
   });
 
   it("preserves safe internal next path for valid UMS accounts", async () => {
@@ -576,9 +576,9 @@ describe("getCurrentStudent", () => {
     expect(mockFrom).not.toHaveBeenCalled();
   });
 
-  it("returns null for non-UMS authenticated user without querying profiles", async () => {
+  it("returns null for malformed user email without querying profiles", async () => {
     mockAuth.getUser.mockResolvedValue({
-      data: { user: { id: "user-non-ums", email: "outsider@gmail.com" } },
+      data: { user: { id: "user-bad", email: "invalid-email" } },
       error: null,
     });
 
@@ -586,6 +586,30 @@ describe("getCurrentStudent", () => {
 
     expect(student).toBeNull();
     expect(mockFrom).not.toHaveBeenCalled();
+  });
+
+  it("returns session for valid Gmail user with empty optional NIM", async () => {
+    const profile = {
+      id: "user-gmail",
+      email: "pengguna@gmail.com",
+      nim: "",
+      full_name: "Pengguna Uji",
+      role: "student" as const,
+      created_at: "2026-12-24T00:00:00Z",
+    };
+    mockAuth.getUser.mockResolvedValue({
+      data: { user: { id: "user-gmail", email: "Pengguna@Gmail.com" } },
+      error: null,
+    });
+    mockMaybeSingle.mockResolvedValue({ data: profile, error: null });
+
+    const student = await getCurrentStudent();
+
+    expect(student).toEqual({
+      userId: "user-gmail",
+      email: "pengguna@gmail.com",
+      profile,
+    });
   });
 
   it("returns userId, normalized email, and matching profile row for valid UMS student", async () => {

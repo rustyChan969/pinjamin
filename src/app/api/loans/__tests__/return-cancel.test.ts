@@ -139,7 +139,7 @@ describe("POST /api/loans/[id]/cancel", () => {
     ["CANCEL_WINDOW_EXPIRED", 409, "15 menit"],
     ["LOAN_ALREADY_RETURNED", 409, "dikembalikan"],
     ["LOAN_ALREADY_CANCELLED", 409, "dibatalkan"],
-    ["UNAUTHORIZED_DOMAIN", 403, "@student.ums.ac.id"],
+    ["UNAUTHORIZED_DOMAIN", 403, "email aktif"],
     ["UNEXPECTED_FAILURE", 500, "kendala"],
   ])("maps RPC error %s to HTTP %i", async (rpcMessage, expectedStatus, snippet) => {
     mockRpc.mockResolvedValue({

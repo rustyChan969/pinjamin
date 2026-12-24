@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
-  isUmsStudentEmail,
+  isValidEmail,
   normalizeEmail,
   otpRequestSchema,
   otpVerifySchema,
@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
         {
           error:
             parsed.error.issues[0]?.message ??
-            "Gunakan email kampus @student.ums.ac.id.",
+            "Masukkan alamat email yang valid.",
         },
         400,
       );
@@ -80,7 +80,7 @@ export async function POST(request: NextRequest) {
         {
           ok: true,
           email: parsed.data.email,
-          message: "Kode OTP 6 digit telah dikirim ke email kampus kamu.",
+          message: "Kode OTP 6 digit telah dikirim ke email kamu.",
         },
         { status: 200 },
       ),
@@ -121,7 +121,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!isUmsStudentEmail(data.user.email ?? "")) {
+    if (!isValidEmail(data.user.email ?? "")) {
       const { error: signOutError } = await supabase.auth.signOut();
       if (signOutError) {
         await supabase.auth.signOut({ scope: "local" });
@@ -129,7 +129,7 @@ export async function POST(request: NextRequest) {
       return applyCookies(
         NextResponse.json(
           {
-            error: "Hanya email kampus @student.ums.ac.id yang diizinkan masuk.",
+            error: "Akun harus memiliki alamat email yang valid untuk masuk.",
           },
           { status: 403 },
         ),

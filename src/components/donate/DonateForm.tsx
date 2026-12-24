@@ -910,13 +910,18 @@ export function DonateForm({
                 Identitas donatur
               </h2>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div
+                className={cn(
+                  "grid grid-cols-1 gap-4",
+                  formattedNim.length > 0 && "sm:grid-cols-2",
+                )}
+              >
                 <div className="space-y-1.5">
                   <Label
                     htmlFor="donate-email"
                     className="text-xs font-semibold text-ink-secondary"
                   >
-                    Email kampus
+                    Email
                   </Label>
                   <Input
                     id="donate-email"
@@ -927,22 +932,24 @@ export function DonateForm({
                     className="h-11 min-h-[44px] rounded-xl border-border bg-surface-subtle px-3 text-sm text-ink-secondary"
                   />
                 </div>
-                <div className="space-y-1.5">
-                  <Label
-                    htmlFor="donate-nim"
-                    className="text-xs font-semibold text-ink-secondary"
-                  >
-                    NIM
-                  </Label>
-                  <Input
-                    id="donate-nim"
-                    type="text"
-                    value={formattedNim}
-                    readOnly
-                    aria-readonly="true"
-                    className="h-11 min-h-[44px] rounded-xl border-border bg-surface-subtle px-3 text-sm font-semibold tabular-nums text-ink-secondary"
-                  />
-                </div>
+                {formattedNim.length > 0 && (
+                  <div className="space-y-1.5">
+                    <Label
+                      htmlFor="donate-nim"
+                      className="text-xs font-semibold text-ink-secondary"
+                    >
+                      NIM
+                    </Label>
+                    <Input
+                      id="donate-nim"
+                      type="text"
+                      value={formattedNim}
+                      readOnly
+                      aria-readonly="true"
+                      className="h-11 min-h-[44px] rounded-xl border-border bg-surface-subtle px-3 text-sm font-semibold tabular-nums text-ink-secondary"
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -1159,7 +1166,9 @@ export function DonateForm({
                       {displayDonorName}
                     </span>
                     <span className="block text-xs tabular-nums text-ink-secondary">
-                      {formattedNim} · {studentEmail}
+                      {formattedNim
+                        ? `${formattedNim} · ${studentEmail}`
+                        : studentEmail}
                     </span>
                   </dd>
                 </div>

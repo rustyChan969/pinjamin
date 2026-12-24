@@ -106,7 +106,7 @@ function formatWibTimestamp(isoString: string): string {
   return wibDateFormatter.format(date);
 }
 
-function getInitials(fullName: string, nim: string): string {
+function getInitials(fullName: string, nim: string, email: string): string {
   const parts = fullName.trim().split(/\s+/).filter(Boolean);
   if (parts.length >= 2) {
     return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
@@ -114,7 +114,11 @@ function getInitials(fullName: string, nim: string): string {
   if (parts.length === 1) {
     return parts[0].slice(0, 2).toUpperCase();
   }
-  return nim.trim().slice(0, 2).toUpperCase() || "UM";
+  const trimmedNim = nim.trim();
+  if (trimmedNim.length > 0) {
+    return trimmedNim.slice(0, 2).toUpperCase();
+  }
+  return email.trim().slice(0, 2).toUpperCase() || "PJ";
 }
 
 function getDonationStatusMeta(status: ItemStatus): {
@@ -190,7 +194,7 @@ export function AccountView({
   const loanHistoryHeadingId = useId();
   const donationHistoryHeadingId = useId();
 
-  const normalizedNim = nim.toUpperCase();
+  const normalizedNim = nim.trim().toUpperCase();
   const hasSupabaseConfig = Boolean(
     publicEnv.supabaseUrl && publicEnv.supabasePublishableKey,
   );
@@ -206,7 +210,7 @@ export function AccountView({
 
   const trimmedDraft = fullNameInput.trim();
   const isNameUnchanged = trimmedDraft === savedFullName;
-  const initials = getInitials(savedFullName, normalizedNim);
+  const initials = getInitials(savedFullName, normalizedNim, email);
   const quotaPercent = Math.min(
     100,
     Math.round((activeUnitsCount / MAX_ACTIVE_UNITS) * 100),
@@ -331,9 +335,11 @@ export function AccountView({
                 {savedFullName || "Belum diisi"}
               </h1>
               <p className="truncate text-sm text-ink-secondary">{email}</p>
-              <p className="text-xs font-semibold tabular-nums text-ink-muted">
-                NIM {normalizedNim}
-              </p>
+              {normalizedNim.length > 0 && (
+                <p className="text-xs font-semibold tabular-nums text-ink-muted">
+                  NIM {normalizedNim}
+                </p>
+              )}
             </div>
           </div>
 
@@ -468,7 +474,7 @@ export function AccountView({
                     setSaveSuccess(null);
                   }
                 }}
-                placeholder="Tulis nama lengkap sesuai identitas kampus"
+                placeholder="Tulis nama lengkap kamu"
                 minLength={2}
                 maxLength={FULL_NAME_MAX_LENGTH}
                 disabled={savingName}

@@ -554,4 +554,30 @@ describe("email templates", () => {
     expect(labelCellTag).toContain(`color:${EMAIL_THEME.inkSecondary}`);
     expect(labelCellTag).not.toContain(`color:${EMAIL_THEME.inkMuted}`);
   });
+
+  it("renders cleanly without empty parentheses or blank NIM row when NIM is empty", () => {
+    const confirm = buildBorrowConfirmationEmail({
+      borrowerName: "Peminjam Umum",
+      nim: "",
+      loanCode: "TEST-701",
+      items: [{ name: "Kabel HDMI", quantity: 1 }],
+      dueDate: "2026-12-27",
+      rackLocation: "Rak Uji Ruang 1",
+      returnUrl: "https://example.test/kembalikan",
+    });
+    expect(confirm.htmlContent).toContain("Peminjam Umum");
+    expect(confirm.htmlContent).not.toContain("()");
+    expect(confirm.textContent).not.toContain("()");
+
+    const pic = buildDamagedItemPicAlertEmail({
+      borrowerName: "Peminjam Umum",
+      nim: "",
+      borrowerEmail: "peminjam@gmail.com",
+      loanCode: "TEST-701",
+      items: [{ name: "Kabel HDMI", quantity: 1, notes: "Kabel putus" }],
+      rackLocation: "Rak Uji Ruang 1",
+    });
+    expect(pic.htmlContent).toContain("peminjam@gmail.com");
+    expect(pic.textContent).not.toContain("NIM:");
+  });
 });

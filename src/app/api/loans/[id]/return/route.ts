@@ -128,8 +128,7 @@ export async function POST(
   if (!student) {
     return jsonNoStore(
       {
-        error:
-          "Silakan masuk menggunakan email kampus @student.ums.ac.id terlebih dahulu.",
+        error: "Silakan masuk terlebih dahulu.",
         code: "UNAUTHENTICATED",
       },
       401,
@@ -288,7 +287,10 @@ export async function POST(
       }
     } else {
       loanCode = (loanRow as { loan_code: string }).loan_code.trim();
-      const borrowerName = student.profile.full_name.trim() || student.profile.nim.toUpperCase();
+      const borrowerName =
+        student.profile.full_name.trim() ||
+        student.profile.nim.trim().toUpperCase() ||
+        student.email;
 
       const receiptItems: EmailReturnItem[] = rpcData.returned_items.map((item) => ({
         name: item.item_name,

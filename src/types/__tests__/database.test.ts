@@ -5,7 +5,7 @@ describe("parseRpcError", () => {
   it("maps UNAUTHORIZED_DOMAIN", () => {
     const parsed = parseRpcError({ message: "UNAUTHORIZED_DOMAIN" });
     expect(parsed.code).toBe("UNAUTHORIZED_DOMAIN");
-    expect(parsed.message).toContain("@student.ums.ac.id");
+    expect(parsed.message).toContain("email aktif");
     expect(parsed.message).not.toContain("—");
   });
 

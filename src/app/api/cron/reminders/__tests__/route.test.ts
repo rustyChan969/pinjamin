@@ -429,6 +429,38 @@ describe("GET /api/cron/reminders", () => {
     expect(mockSendEmail).not.toHaveBeenCalled();
   });
 
+  it("sends reminders to Gmail borrowers whose optional NIM is empty", async () => {
+    mockLoansIn.mockResolvedValue({
+      data: [
+        makeLoan({
+          id: "00000000-0000-4000-8000-000000000409",
+          profiles: {
+            email: "peminjam@gmail.com",
+            full_name: "Peminjam Umum",
+            nim: "",
+          },
+        }),
+      ],
+      error: null,
+    });
+
+    const response = await GET(makeCronRequest(`Bearer ${TEST_CRON_SECRET}`));
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json).toEqual({
+      dateWib: "2026-12-25",
+      scanned: 1,
+      sent: 1,
+      skipped: 0,
+      failed: 0,
+    });
+    expect(mockSendEmail).toHaveBeenCalledTimes(1);
+    expect(mockSendEmail.mock.calls[0]?.[0]?.to).toEqual([
+      { email: "peminjam@gmail.com", name: "Peminjam Umum" },
+    ]);
+  });
+
   it("does not insert reminder_logs when sendEmail returns skipped: true", async () => {
     mockSendEmail.mockResolvedValue({
       messageId: "dev-skipped",

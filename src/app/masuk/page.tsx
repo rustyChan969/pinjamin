@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Masuk",
   description:
-    "Masuk ke pinjam.in menggunakan akun Google UMS atau kode OTP email @student.ums.ac.id.",
+    "Masuk ke pinjam.in menggunakan akun Google atau kode OTP email aktif kamu.",
 };
 
 interface LoginPageProps {

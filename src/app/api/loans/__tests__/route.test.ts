@@ -240,7 +240,7 @@ describe("POST /api/loans", () => {
     ["INVALID_DUE_DATE", 422, "3 hari"],
     ["FULL_NAME_REQUIRED", 422, "Nama lengkap"],
     ["INVALID_ITEMS", 422, "Daftar barang"],
-    ["UNAUTHORIZED_DOMAIN", 403, "@student.ums.ac.id"],
+    ["UNAUTHORIZED_DOMAIN", 403, "email aktif"],
     ["UNEXPECTED_DB_ERROR", 500, "kendala"],
   ])("maps RPC error %s to HTTP %i", async (rpcMessage, expectedStatus, snippet) => {
     mockRpc.mockResolvedValue({

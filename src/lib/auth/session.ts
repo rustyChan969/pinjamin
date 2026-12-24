@@ -1,4 +1,4 @@
-import { isUmsStudentEmail, normalizeEmail } from "@/lib/domain/validation";
+import { isValidEmail, normalizeEmail } from "@/lib/domain/validation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { Profile } from "@/types/database";
 
@@ -15,7 +15,7 @@ export async function getCurrentStudent(): Promise<StudentSession | null> {
     error,
   } = await supabase.auth.getUser();
 
-  if (error || !user?.email || !isUmsStudentEmail(user.email)) {
+  if (error || !user?.email || !isValidEmail(user.email)) {
     return null;
   }
 
@@ -27,7 +27,7 @@ export async function getCurrentStudent(): Promise<StudentSession | null> {
     .eq("id", user.id)
     .maybeSingle();
 
-  if (profileError || !profile || !isUmsStudentEmail(profile.email)) {
+  if (profileError || !profile || !isValidEmail(profile.email)) {
     return null;
   }
 

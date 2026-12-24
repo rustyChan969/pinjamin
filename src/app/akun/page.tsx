@@ -24,7 +24,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Akun",
   description:
-    "Profil mahasiswa UMS, kuota pinjaman aktif, riwayat pinjaman selesai, riwayat donasi, dan kontak PIC pinjam.in.",
+    "Profil akun, kuota pinjaman aktif, riwayat pinjaman selesai, riwayat donasi, dan kontak PIC pinjam.in.",
 };
 
 interface RawOpenLoanRow {
@@ -188,8 +188,8 @@ export default async function AccountPage() {
         <div className="mx-auto max-w-2xl space-y-5">
           <LoginCard
             nextPath="/akun"
-            heading="Masuk ke akun mahasiswa UMS"
-            description="Gunakan akun Google UMS atau kode OTP 6 digit ke email @student.ums.ac.id untuk melihat kuota pinjaman, riwayat, dan profil NIM kamu."
+            heading="Masuk ke akun pinjam.in"
+            description="Gunakan akun Google atau kode OTP 6 digit ke email aktif kamu untuk melihat kuota pinjaman, riwayat, dan profil akun."
           />
 
           <HelpRackCard

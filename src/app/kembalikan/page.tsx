@@ -158,7 +158,7 @@ export default async function ReturnsPage() {
           <LoginCard
             nextPath="/kembalikan"
             heading="Masuk untuk mengelola pengembalian"
-            description="Daftar barang yang sedang kamu pinjam, pengembalian mandiri, dan pembatalan 15 menit pertama hanya tersedia untuk akun mahasiswa UMS yang sudah masuk."
+            description="Daftar barang yang sedang kamu pinjam, pengembalian mandiri, dan pembatalan 15 menit pertama tersedia setelah kamu masuk."
           />
         </div>
       </AppShell>

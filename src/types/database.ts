@@ -2,7 +2,6 @@ import {
   CANCEL_WINDOW_MINUTES,
   MAX_ACTIVE_UNITS,
   MAX_BORROW_DAYS,
-  UMS_EMAIL_DOMAIN,
   type ItemCategory,
   type ItemCondition,
   type ReturnCondition,
@@ -167,7 +166,8 @@ const EXACT_RPC_ERROR_MESSAGES: Record<
   Exclude<RpcErrorCode, "INSUFFICIENT_STOCK" | "ITEM_NOT_FOUND" | "UNKNOWN_ERROR">,
   string
 > = {
-  UNAUTHORIZED_DOMAIN: `Hanya akun mahasiswa dengan email @${UMS_EMAIL_DOMAIN} yang dapat melakukan transaksi.`,
+  UNAUTHORIZED_DOMAIN:
+    "Silakan masuk menggunakan akun dengan alamat email aktif terlebih dahulu.",
   OVERDUE_BLOCKED:
     "Akun kamu masih memiliki pinjaman yang melewati batas waktu. Kembalikan barang terlambat terlebih dahulu.",
   QUOTA_EXCEEDED: `Total pinjaman aktif tidak boleh melebihi ${MAX_ACTIVE_UNITS} unit.`,

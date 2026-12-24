@@ -15,9 +15,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { publicEnv } from "@/lib/config/env";
-import { UMS_EMAIL_DOMAIN } from "@/lib/domain/constants";
 import {
-  isUmsStudentEmail,
+  isValidEmail,
   normalizeEmail,
   otpRequestSchema,
   otpVerifySchema,
@@ -44,7 +43,7 @@ function mapInitialError(errorCode: string | null | undefined): string | null {
     return null;
   }
   if (errorCode === "invalid_domain") {
-    return `Hanya email mahasiswa UMS (@${UMS_EMAIL_DOMAIN}) yang dapat digunakan untuk masuk.`;
+    return "Akun harus memiliki alamat email yang valid untuk masuk.";
   }
   if (errorCode === "auth_failed") {
     return "Proses masuk belum berhasil. Silakan coba lagi.";
@@ -83,8 +82,8 @@ function GoogleMark() {
 export function LoginCard({
   nextPath = "/",
   initialError = null,
-  heading = "Masuk dengan akun UMS",
-  description = `Gunakan akun Google kampus atau kode OTP 6 digit ke email @${UMS_EMAIL_DOMAIN}.`,
+  heading = "Masuk ke pinjam.in",
+  description = "Gunakan akun Google atau kode OTP 6 digit ke email aktif kamu.",
   compact = false,
 }: LoginCardProps) {
   const router = useRouter();
@@ -140,7 +139,6 @@ export function LoginCard({
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          queryParams: { hd: UMS_EMAIL_DOMAIN },
           redirectTo,
         },
       });
@@ -170,16 +168,15 @@ export function LoginCard({
     }
 
     const normalized = normalizeEmail(rawEmail);
-    if (!isUmsStudentEmail(normalized)) {
-      setErrorMessage(`Gunakan email kampus @${UMS_EMAIL_DOMAIN}.`);
+    if (!isValidEmail(normalized)) {
+      setErrorMessage("Masukkan alamat email yang valid.");
       return;
     }
 
     const parsed = otpRequestSchema.safeParse({ email: normalized });
     if (!parsed.success) {
       setErrorMessage(
-        parsed.error.issues[0]?.message ??
-          `Gunakan email kampus @${UMS_EMAIL_DOMAIN}.`,
+        parsed.error.issues[0]?.message ?? "Masukkan alamat email yang valid.",
       );
       return;
     }
@@ -360,7 +357,7 @@ export function LoginCard({
           <span>
             {pendingAction === "google"
               ? "Mengarahkan ke Google..."
-              : "Masuk dengan Google UMS"}
+              : "Masuk dengan Google"}
           </span>
         </Button>
       </div>
@@ -380,7 +377,7 @@ export function LoginCard({
               htmlFor={emailInputId}
               className="text-sm font-semibold text-ink-primary"
             >
-              Email kampus UMS
+              Alamat email
             </Label>
             <Input
               id={emailInputId}
@@ -394,14 +391,14 @@ export function LoginCard({
                   setErrorMessage(null);
                 }
               }}
-              placeholder={`nim@${UMS_EMAIL_DOMAIN}`}
+              placeholder="nama@email.com"
               disabled={isBusy}
               required
               aria-describedby={emailHintId}
               className="min-h-[44px] rounded-xl border-border-strong bg-surface px-3.5 text-base text-ink-primary placeholder:text-ink-muted md:text-sm"
             />
             <p id={emailHintId} className="text-xs leading-relaxed text-ink-muted">
-              NIM terdeteksi otomatis dari awalan email kampus kamu.
+              Kode OTP 6 digit dan pengingat pengembalian akan dikirim ke email ini.
             </p>
           </div>
 
@@ -473,7 +470,7 @@ export function LoginCard({
               className="min-h-[44px] rounded-xl border-border-strong bg-surface px-3.5 text-base font-semibold tracking-widest tabular-nums text-ink-primary placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-ink-muted"
             />
             <p id={otpHintId} className="text-xs leading-relaxed text-ink-muted">
-              Periksa kotak masuk atau folder spam email kampus kamu.
+              Periksa kotak masuk atau folder spam email kamu.
             </p>
           </div>
 

@@ -105,7 +105,7 @@ export default async function DonatePage() {
           <LoginCard
             nextPath="/donasi"
             heading="Masuk untuk mendonasikan barang"
-            description="Unggah foto dan pencatatan donasi barang hanya tersedia untuk akun mahasiswa UMS yang sudah masuk."
+            description="Masuk dengan akun Google atau kode OTP email untuk mengunggah foto dan mencatat barang donasi."
           />
         </div>
       </AppShell>

@@ -47,7 +47,7 @@ export type ReminderEmailType = "h_minus_1" | "due_today" | "overdue";
 
 export interface BorrowConfirmationEmailData {
   borrowerName: string;
-  nim: string;
+  nim?: string | null;
   loanCode: string;
   items: EmailLoanItem[];
   dueDate: string;
@@ -58,7 +58,7 @@ export interface BorrowConfirmationEmailData {
 
 export interface ReminderEmailData {
   borrowerName: string;
-  nim: string;
+  nim?: string | null;
   loanCode: string;
   items: EmailLoanItem[];
   dueDate: string;
@@ -70,7 +70,7 @@ export interface ReminderEmailData {
 
 export interface ReturnReceiptEmailData {
   borrowerName: string;
-  nim: string;
+  nim?: string | null;
   loanCode: string;
   items: EmailReturnItem[];
   loanCompleted: boolean;
@@ -80,7 +80,7 @@ export interface ReturnReceiptEmailData {
 
 export interface DamagedItemPicAlertEmailData {
   borrowerName: string;
-  nim: string;
+  nim?: string | null;
   borrowerEmail: string;
   loanCode: string;
   items: EmailDamagedItem[];
@@ -290,7 +290,7 @@ function renderProofPhotoHtml(photoUrl: string | null | undefined): string {
 }
 
 export function buildBorrowConfirmationEmail(data: BorrowConfirmationEmailData): EmailTemplate {
-  const nimDisplay = data.nim.trim().toUpperCase();
+  const nimDisplay = (data.nim ?? "").trim().toUpperCase();
   const formattedDueDate = formatWibDateIndonesian(data.dueDate);
   const rackLocation = resolveRackLocation(data.rackLocation);
   const returnUrl = resolveReturnUrl(data.returnUrl);
@@ -298,7 +298,9 @@ export function buildBorrowConfirmationEmail(data: BorrowConfirmationEmailData):
 
   const details: DetailRow[] = [
     { label: "Kode transaksi", value: data.loanCode, tabular: true },
-    { label: "Nama / NIM", value: `${data.borrowerName} (${nimDisplay})`, tabular: true },
+    nimDisplay
+      ? { label: "Nama / NIM", value: `${data.borrowerName} (${nimDisplay})`, tabular: true }
+      : { label: "Peminjam", value: data.borrowerName },
     { label: "Batas kembali", value: `${formattedDueDate} (WIB)`, tabular: true },
     { label: "Lokasi rak", value: rackLocation },
   ];
@@ -353,14 +355,16 @@ export function buildBorrowConfirmationEmail(data: BorrowConfirmationEmailData):
 }
 
 export function buildReminderEmail(type: ReminderEmailType, data: ReminderEmailData): EmailTemplate {
-  const nimDisplay = data.nim.trim().toUpperCase();
+  const nimDisplay = (data.nim ?? "").trim().toUpperCase();
   const formattedDueDate = formatWibDateIndonesian(data.dueDate);
   const rackLocation = resolveRackLocation(data.rackLocation);
   const returnUrl = resolveReturnUrl(data.returnUrl);
 
   const details: DetailRow[] = [
     { label: "Kode transaksi", value: data.loanCode, tabular: true },
-    { label: "Nama / NIM", value: `${data.borrowerName} (${nimDisplay})`, tabular: true },
+    nimDisplay
+      ? { label: "Nama / NIM", value: `${data.borrowerName} (${nimDisplay})`, tabular: true }
+      : { label: "Peminjam", value: data.borrowerName },
     { label: "Batas kembali", value: `${formattedDueDate} (WIB)`, tabular: true },
     { label: "Lokasi rak", value: rackLocation },
   ];
@@ -465,14 +469,16 @@ export function buildReminderEmail(type: ReminderEmailType, data: ReminderEmailD
 }
 
 export function buildReturnReceiptEmail(data: ReturnReceiptEmailData): EmailTemplate {
-  const nimDisplay = data.nim.trim().toUpperCase();
+  const nimDisplay = (data.nim ?? "").trim().toUpperCase();
   const rackLocation = resolveRackLocation(data.rackLocation);
   const returnUrl = resolveReturnUrl(data.returnUrl);
   const hasDamagedItems = data.items.some((item) => item.condition === "damaged");
 
   const details: DetailRow[] = [
     { label: "Kode transaksi", value: data.loanCode, tabular: true },
-    { label: "Nama / NIM", value: `${data.borrowerName} (${nimDisplay})`, tabular: true },
+    nimDisplay
+      ? { label: "Nama / NIM", value: `${data.borrowerName} (${nimDisplay})`, tabular: true }
+      : { label: "Peminjam", value: data.borrowerName },
     {
       label: "Status transaksi",
       value: data.loanCompleted ? "Selesai dikembalikan" : "Pengembalian sebagian",
@@ -580,14 +586,14 @@ export function buildReturnReceiptEmail(data: ReturnReceiptEmailData): EmailTemp
 export function buildDamagedItemPicAlertEmail(
   data: DamagedItemPicAlertEmailData,
 ): EmailTemplate {
-  const nimDisplay = data.nim.trim().toUpperCase();
+  const nimDisplay = (data.nim ?? "").trim().toUpperCase();
   const rackLocation = resolveRackLocation(data.rackLocation);
   const returnUrl = resolveReturnUrl(data.returnUrl);
 
   const details: DetailRow[] = [
     { label: "Kode transaksi", value: data.loanCode, tabular: true },
     { label: "Nama peminjam", value: data.borrowerName },
-    { label: "NIM", value: nimDisplay, tabular: true },
+    ...(nimDisplay ? [{ label: "NIM", value: nimDisplay, tabular: true }] : []),
     { label: "Email peminjam", value: data.borrowerEmail },
     { label: "Lokasi rak", value: rackLocation },
   ];

@@ -201,7 +201,7 @@ export function BorrowCheckoutSheet({
     rackLocation?.trim() || UNCONFIGURED_RACK_LABEL;
   const hasRealRack = Boolean(rackLocation?.trim());
   const picContact = getSafePicContact();
-  const displayNim = studentNim ? studentNim.toUpperCase() : "";
+  const displayNim = studentNim ? studentNim.trim().toUpperCase() : "";
   const isProfileNameMissing = (studentFullName ?? "").trim().length < 2;
 
   const resetCheckoutState = () => {
@@ -601,13 +601,18 @@ export function BorrowCheckoutSheet({
                   Identitas peminjam
                 </h3>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div
+                  className={cn(
+                    "grid grid-cols-1 gap-3",
+                    displayNim.length > 0 && "sm:grid-cols-2",
+                  )}
+                >
                   <div className="space-y-1.5">
                     <Label
                       htmlFor="borrow-email"
                       className="text-xs font-semibold text-ink-secondary"
                     >
-                      Email kampus
+                      Email
                     </Label>
                     <Input
                       id="borrow-email"
@@ -618,22 +623,24 @@ export function BorrowCheckoutSheet({
                       className="min-h-[44px] rounded-xl border-border bg-surface-subtle px-3 text-sm text-ink-secondary"
                     />
                   </div>
-                  <div className="space-y-1.5">
-                    <Label
-                      htmlFor="borrow-nim"
-                      className="text-xs font-semibold text-ink-secondary"
-                    >
-                      NIM
-                    </Label>
-                    <Input
-                      id="borrow-nim"
-                      type="text"
-                      value={displayNim}
-                      readOnly
-                      aria-readonly="true"
-                      className="min-h-[44px] rounded-xl border-border bg-surface-subtle px-3 text-sm font-semibold tabular-nums text-ink-secondary"
-                    />
-                  </div>
+                  {displayNim.length > 0 && (
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="borrow-nim"
+                        className="text-xs font-semibold text-ink-secondary"
+                      >
+                        NIM
+                      </Label>
+                      <Input
+                        id="borrow-nim"
+                        type="text"
+                        value={displayNim}
+                        readOnly
+                        aria-readonly="true"
+                        className="min-h-[44px] rounded-xl border-border bg-surface-subtle px-3 text-sm font-semibold tabular-nums text-ink-secondary"
+                      />
+                    </div>
+                  )}
                 </div>
 
                 <div className="space-y-1.5">
@@ -666,7 +673,7 @@ export function BorrowCheckoutSheet({
                         }));
                       }
                     }}
-                    placeholder="Tulis nama lengkap sesuai KTM"
+                    placeholder="Tulis nama lengkap kamu"
                     aria-invalid={Boolean(fieldErrors.fullName)}
                     aria-describedby={
                       fieldErrors.fullName
@@ -938,12 +945,14 @@ export function BorrowCheckoutSheet({
                     {effectiveFullName.trim()}
                   </dd>
                 </div>
-                <div className="flex items-start justify-between gap-4 py-2.5">
-                  <dt className="shrink-0 text-ink-secondary">NIM</dt>
-                  <dd className="text-right font-semibold tabular-nums text-ink-primary">
-                    {displayNim}
-                  </dd>
-                </div>
+                {displayNim.length > 0 && (
+                  <div className="flex items-start justify-between gap-4 py-2.5">
+                    <dt className="shrink-0 text-ink-secondary">NIM</dt>
+                    <dd className="text-right font-semibold tabular-nums text-ink-primary">
+                      {displayNim}
+                    </dd>
+                  </div>
+                )}
                 <div className="flex items-start justify-between gap-4 py-2.5">
                   <dt className="shrink-0 text-ink-secondary">Email</dt>
                   <dd className="break-all text-right font-medium text-ink-primary">

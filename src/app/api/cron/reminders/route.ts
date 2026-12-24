@@ -152,7 +152,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const borrowerEmail = profile?.email?.trim() ?? "";
     const nim = profile?.nim?.trim() ?? "";
 
-    if (!borrowerEmail || !nim) {
+    if (!borrowerEmail) {
       skipped += 1;
       continue;
     }
@@ -210,7 +210,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       continue;
     }
 
-    const borrowerName = profile?.full_name?.trim() || nim.toUpperCase();
+    const borrowerName =
+      profile?.full_name?.trim() || nim.toUpperCase() || borrowerEmail;
     const daysOverdue =
       reminderType === "overdue"
         ? Math.max(1, diffCalendarDays(loan.due_date, todayWib))
