@@ -249,18 +249,21 @@ CREATE POLICY profiles_update_own_full_name
 
 -- items: published catalog is publicly readable; valid UMS students may donate.
 DROP POLICY IF EXISTS items_select_published ON public.items;
-CREATE POLICY items_select_published
+DROP POLICY IF EXISTS items_select_own_donations ON public.items;
+DROP POLICY IF EXISTS items_select_published_anon ON public.items;
+DROP POLICY IF EXISTS items_select_authenticated ON public.items;
+
+CREATE POLICY items_select_published_anon
   ON public.items
   FOR SELECT
-  TO anon, authenticated
+  TO anon
   USING (status = 'published');
 
-DROP POLICY IF EXISTS items_select_own_donations ON public.items;
-CREATE POLICY items_select_own_donations
+CREATE POLICY items_select_authenticated
   ON public.items
   FOR SELECT
   TO authenticated
-  USING (donor_id = (select auth.uid()));
+  USING (status = 'published' OR donor_id = (select auth.uid()));
 
 DROP POLICY IF EXISTS items_insert_donation ON public.items;
 CREATE POLICY items_insert_donation
