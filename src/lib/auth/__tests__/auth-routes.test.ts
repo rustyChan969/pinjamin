@@ -678,6 +678,46 @@ describe("updateSession and src/proxy.ts", () => {
     expect(response.headers.get("expires")).toBe("0");
   });
 
+  it("deletes cleared cookies from request.cookies instead of setting empty strings", async () => {
+    const request = new NextRequest("https://pinjam.test/kembalikan", {
+      headers: {
+        cookie: "sb-access-token=stale-access; sb-refresh-token=stale-refresh",
+      },
+    });
+    const deleteSpy = vi.spyOn(request.cookies, "delete");
+    const setSpy = vi.spyOn(request.cookies, "set");
+
+    mockAuth.getUser.mockImplementation(async () => {
+      lastServerCookies?.setAll?.(
+        [
+          {
+            name: "sb-access-token",
+            value: "",
+            options: { path: "/", httpOnly: true },
+          },
+          {
+            name: "sb-refresh-token",
+            value: "ignored-value",
+            options: { path: "/", maxAge: 0, httpOnly: true },
+          },
+        ],
+        {},
+      );
+      return { data: { user: null }, error: null };
+    });
+
+    const response = await updateSession(request);
+
+    expect(deleteSpy).toHaveBeenCalledWith("sb-access-token");
+    expect(deleteSpy).toHaveBeenCalledWith("sb-refresh-token");
+    expect(setSpy).not.toHaveBeenCalledWith("sb-access-token", "");
+    expect(setSpy).not.toHaveBeenCalledWith("sb-refresh-token", "ignored-value");
+    expect(request.cookies.get("sb-access-token")).toBeUndefined();
+    expect(request.cookies.get("sb-refresh-token")).toBeUndefined();
+    expect(response.cookies.get("sb-access-token")?.value).toBe("");
+    expect(response.cookies.get("sb-refresh-token")?.value).toBe("ignored-value");
+  });
+
   it("excludes static assets, service worker, manifest, and image extensions in config.matcher", () => {
     const pattern = proxyConfig.matcher[0];
     expect(pattern).toContain("_next/static");

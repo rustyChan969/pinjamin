@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { publicEnv } from "@/lib/config/env";
 import {
+  FULL_NAME_MAX_LENGTH,
   MAX_ACTIVE_UNITS,
   type ItemCategory,
   type ItemCondition,
@@ -220,8 +221,8 @@ export function AccountView({
       setSaveError("Nama lengkap minimal 2 karakter.");
       return;
     }
-    if (trimmedDraft.length > 100) {
-      setSaveError("Nama lengkap maksimal 100 karakter.");
+    if (trimmedDraft.length > FULL_NAME_MAX_LENGTH) {
+      setSaveError(`Nama lengkap maksimal ${FULL_NAME_MAX_LENGTH} karakter.`);
       return;
     }
 
@@ -269,8 +270,9 @@ export function AccountView({
     }
 
     setSigningOut(true);
+    let supabase: ReturnType<typeof createBrowserSupabaseClient> | null = null;
     try {
-      const supabase = createBrowserSupabaseClient();
+      supabase = createBrowserSupabaseClient();
       const { error } = await supabase.auth.signOut();
       if (error) {
         const { error: localError } = await supabase.auth.signOut({
@@ -285,6 +287,20 @@ export function AccountView({
       router.push("/");
       router.refresh();
     } catch {
+      if (supabase) {
+        try {
+          const { error: localError } = await supabase.auth.signOut({
+            scope: "local",
+          });
+          if (!localError) {
+            router.push("/");
+            router.refresh();
+            return;
+          }
+        } catch {
+          // Secondary local sign-out also failed; show error below.
+        }
+      }
       setSignOutError("Gagal keluar dari akun. Silakan coba lagi.");
       setSigningOut(false);
     }
@@ -454,10 +470,10 @@ export function AccountView({
                 }}
                 placeholder="Tulis nama lengkap sesuai identitas kampus"
                 minLength={2}
-                maxLength={100}
+                maxLength={FULL_NAME_MAX_LENGTH}
                 disabled={savingName}
                 aria-describedby={fullNameHintId}
-                className="min-h-[44px] flex-1 rounded-xl border-border-strong bg-surface px-3.5 text-sm text-ink-primary placeholder:text-ink-muted"
+                className="min-h-[44px] flex-1 rounded-xl border-border-strong bg-surface px-3.5 text-base text-ink-primary placeholder:text-ink-muted md:text-sm"
               />
               <Button
                 type="submit"

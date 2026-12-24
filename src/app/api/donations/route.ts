@@ -1,7 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentStudent } from "@/lib/auth/session";
 import { publicEnv } from "@/lib/config/env";
-import { donateItemSchema } from "@/lib/domain/validation";
+import {
+  donateItemSchema,
+  isOwnedStoragePhotoUrl,
+} from "@/lib/domain/validation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { Item } from "@/types/database";
 
@@ -81,6 +84,20 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (parsed.data.photoUrl.length > MAX_PHOTO_URL_LENGTH) {
     return jsonNoStore(
       { error: "URL foto barang terlalu panjang (maksimal 2048 karakter)." },
+      422,
+    );
+  }
+
+  if (
+    publicEnv.supabaseUrl &&
+    !isOwnedStoragePhotoUrl(
+      parsed.data.photoUrl,
+      publicEnv.supabaseUrl,
+      student.userId,
+    )
+  ) {
+    return jsonNoStore(
+      { error: "URL foto harus berasal dari penyimpanan resmi aplikasi." },
       422,
     );
   }

@@ -23,7 +23,11 @@ export async function updateSession(request: NextRequest) {
       },
       setAll(cookiesToSet, headers) {
         cookiesToSet.forEach(({ name, value, options }) => {
-          request.cookies.set(name, value);
+          if (value === "" || options?.maxAge === 0) {
+            request.cookies.delete(name);
+          } else {
+            request.cookies.set(name, value);
+          }
           pendingCookies.set(name, { name, value, options });
         });
 

@@ -1,8 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getCurrentStudent } from "@/lib/auth/session";
-import { getServerEnv } from "@/lib/config/env";
-import { returnItemsSchema } from "@/lib/domain/validation";
+import { getServerEnv, publicEnv } from "@/lib/config/env";
+import {
+  isOwnedStoragePhotoUrl,
+  returnItemsSchema,
+} from "@/lib/domain/validation";
 import { EmailSendError, sendEmail } from "@/lib/email/adapter";
 import {
   buildDamagedItemPicAlertEmail,
@@ -196,6 +199,24 @@ export async function POST(
       },
       422,
     );
+  }
+
+  if (publicEnv.supabaseUrl) {
+    const hasInvalidPhotoUrl = parsed.data.returns.some(
+      (entry) =>
+        entry.photoUrl !== undefined &&
+        !isOwnedStoragePhotoUrl(
+          entry.photoUrl,
+          publicEnv.supabaseUrl,
+          student.userId,
+        ),
+    );
+    if (hasInvalidPhotoUrl) {
+      return jsonNoStore(
+        { error: "URL foto harus berasal dari penyimpanan resmi aplikasi." },
+        422,
+      );
+    }
   }
 
   const rpcParams: ReturnLoanItemsParams = {

@@ -368,8 +368,17 @@ export function BorrowCheckoutSheet({
         return;
       }
 
-      const loanId = typeof data.loanId === "string" ? data.loanId : "";
-      const loanCode = typeof data.loanCode === "string" ? data.loanCode : "";
+      const loanId = typeof data.loanId === "string" ? data.loanId.trim() : "";
+      const loanCode =
+        typeof data.loanCode === "string" ? data.loanCode.trim() : "";
+      if (loanId.length === 0 || loanCode.length === 0) {
+        setSubmitError(
+          "Respons server tidak lengkap sehingga kode pinjaman belum dapat ditampilkan. Periksa halaman Pengembalian (/kembalikan) sebelum mencoba meminjam ulang agar tidak tercatat ganda.",
+        );
+        setSubmitErrorCode(null);
+        return;
+      }
+
       const returnedDueDate =
         typeof data.dueDate === "string" ? data.dueDate : dueDate;
       const borrowedAt =
@@ -666,7 +675,7 @@ export function BorrowCheckoutSheet({
                           ? "borrow-full-name-hint"
                           : undefined
                     }
-                    className="min-h-[44px] scroll-mb-6 rounded-xl border-border-strong bg-surface px-3 text-sm text-ink-primary"
+                    className="min-h-[44px] scroll-mb-6 rounded-xl border-border-strong bg-surface px-3 text-base text-ink-primary md:text-sm"
                   />
                   {fieldErrors.fullName ? (
                     <p
@@ -724,7 +733,7 @@ export function BorrowCheckoutSheet({
                         ? "borrow-due-date-error"
                         : "borrow-due-date-hint"
                     }
-                    className="min-h-[44px] scroll-mb-6 rounded-xl border-border-strong bg-surface px-3 text-sm font-semibold tabular-nums text-ink-primary"
+                    className="min-h-[44px] scroll-mb-6 rounded-xl border-border-strong bg-surface px-3 text-base font-semibold tabular-nums text-ink-primary md:text-sm"
                   />
                   <div
                     role="group"
@@ -814,7 +823,7 @@ export function BorrowCheckoutSheet({
                     aria-describedby={
                       fieldErrors.notes ? "borrow-notes-error" : undefined
                     }
-                    className="min-h-[68px] scroll-mb-6 rounded-xl border-border-strong bg-surface px-3 py-2 text-sm text-ink-primary"
+                    className="min-h-[68px] scroll-mb-6 rounded-xl border-border-strong bg-surface px-3 py-2 text-base text-ink-primary md:text-sm"
                   />
                   {fieldErrors.notes && (
                     <p

@@ -6,7 +6,11 @@ import {
   diffCalendarDays,
   getWibDateString,
 } from "@/lib/domain/dates";
-import { EmailSendError, sendEmail } from "@/lib/email/adapter";
+import {
+  EmailConfigError,
+  EmailSendError,
+  sendEmail,
+} from "@/lib/email/adapter";
 import {
   buildReminderEmail,
   type EmailLoanItem,
@@ -233,6 +237,13 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         textContent: template.textContent,
       });
     } catch (error) {
+      if (error instanceof EmailConfigError) {
+        console.error("[cron/reminders] Email configuration error");
+        return jsonNoStore(
+          { error: "Konfigurasi layanan email belum lengkap pada server." },
+          503,
+        );
+      }
       console.error(
         "[cron/reminders] Failed to send reminder:",
         loan.id,

@@ -3,6 +3,7 @@ export const MAX_ACTIVE_UNITS = 3;
 export const MAX_BORROW_DAYS = 3;
 export const CANCEL_WINDOW_MINUTES = 15;
 export const MAX_OVERDUE_REMINDERS = 7;
+export const FULL_NAME_MAX_LENGTH = 120;
 
 export const ITEM_CATEGORIES = [
   "Elektronik & Kabel",

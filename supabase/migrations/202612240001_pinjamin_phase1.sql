@@ -255,6 +255,13 @@ CREATE POLICY items_select_published
   TO anon, authenticated
   USING (status = 'published');
 
+DROP POLICY IF EXISTS items_select_own_donations ON public.items;
+CREATE POLICY items_select_own_donations
+  ON public.items
+  FOR SELECT
+  TO authenticated
+  USING (donor_id = (select auth.uid()));
+
 DROP POLICY IF EXISTS items_insert_donation ON public.items;
 CREATE POLICY items_insert_donation
   ON public.items

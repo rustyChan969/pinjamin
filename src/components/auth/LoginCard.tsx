@@ -398,7 +398,7 @@ export function LoginCard({
               disabled={isBusy}
               required
               aria-describedby={emailHintId}
-              className="min-h-[44px] rounded-xl border-border-strong bg-surface px-3.5 text-sm text-ink-primary placeholder:text-ink-muted"
+              className="min-h-[44px] rounded-xl border-border-strong bg-surface px-3.5 text-base text-ink-primary placeholder:text-ink-muted md:text-sm"
             />
             <p id={emailHintId} className="text-xs leading-relaxed text-ink-muted">
               NIM terdeteksi otomatis dari awalan email kampus kamu.

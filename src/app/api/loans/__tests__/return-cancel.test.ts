@@ -46,7 +46,9 @@ const TEST_LOAN_ID = "00000000-0000-4000-8000-000000000099";
 const TEST_LOAN_ITEM_ID_1 = "00000000-0000-4000-8000-000000000101";
 const TEST_ITEM_ID_1 = "00000000-0000-4000-8000-000000000201";
 const TEST_PIC_EMAIL = "pic.uji@ums.ac.id";
-const TEST_PROOF_URL = "https://storage.pinjam.test/item-photos/user/returns/bukti.jpg";
+const TEST_SUPABASE_URL = "https://example.supabase.co";
+const TEST_PROOF_URL = `${TEST_SUPABASE_URL}/storage/v1/object/public/item-photos/00000000-0000-4000-8000-0000000000aa/returns/bukti.jpg`;
+const originalSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 
 const TEST_STUDENT = {
   userId: "00000000-0000-4000-8000-0000000000aa",
@@ -81,6 +83,7 @@ function makeReturnRequest(id: string, body: unknown): NextRequest {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  process.env.NEXT_PUBLIC_SUPABASE_URL = TEST_SUPABASE_URL;
   mockGetCurrentStudent.mockResolvedValue(TEST_STUDENT);
   mockGetServerEnv.mockReturnValue({
     supabaseServiceRoleKey: null,
@@ -98,6 +101,11 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  if (originalSupabaseUrl === undefined) {
+    delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+  } else {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = originalSupabaseUrl;
+  }
   vi.restoreAllMocks();
 });
 
@@ -250,6 +258,44 @@ describe("POST /api/loans/[id]/return", () => {
 
     expect(response.status).toBe(422);
     expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it("returns 422 when photoUrl points outside the authenticated user storage folder", async () => {
+    const externalRes = await returnPost(
+      makeReturnRequest(TEST_LOAN_ID, {
+        returns: [
+          {
+            loanItemId: TEST_LOAN_ITEM_ID_1,
+            condition: "good",
+            photoUrl: "https://evil.example/pixel.png",
+          },
+        ],
+      }),
+      makeContext(TEST_LOAN_ID),
+    );
+    expect(externalRes.status).toBe(422);
+    expect((await externalRes.json()).error).toBe(
+      "URL foto harus berasal dari penyimpanan resmi aplikasi.",
+    );
+
+    const otherUserRes = await returnPost(
+      makeReturnRequest(TEST_LOAN_ID, {
+        returns: [
+          {
+            loanItemId: TEST_LOAN_ITEM_ID_1,
+            condition: "good",
+            photoUrl: `${TEST_SUPABASE_URL}/storage/v1/object/public/item-photos/00000000-0000-4000-8000-0000000000bb/returns/bukti.jpg`,
+          },
+        ],
+      }),
+      makeContext(TEST_LOAN_ID),
+    );
+    expect(otherUserRes.status).toBe(422);
+    expect((await otherUserRes.json()).error).toBe(
+      "URL foto harus berasal dari penyimpanan resmi aplikasi.",
+    );
+    expect(mockRpc).not.toHaveBeenCalled();
+    expect(mockSendEmail).not.toHaveBeenCalled();
   });
 
   it("normalizes empty optional notes and photoUrl and sends ONLY borrower receipt for good condition", async () => {

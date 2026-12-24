@@ -41,7 +41,7 @@ vi.mock("@/lib/email/adapter", async (importOriginal) => {
   };
 });
 
-import { EmailSendError } from "@/lib/email/adapter";
+import { EmailConfigError, EmailSendError } from "@/lib/email/adapter";
 import { GET } from "@/app/api/cron/reminders/route";
 
 const TEST_CRON_SECRET = "cron-secret-uji-panjang-123";
@@ -525,5 +525,45 @@ describe("GET /api/cron/reminders", () => {
     expect(logged).not.toContain("rahasia.gagal@student.ums.ac.id");
     expect(logged).not.toContain("Nama Rahasia Gagal");
     expect(logged).not.toContain("rahasia.gagal");
+  });
+
+  it("returns 503 and stops processing further loans on EmailConfigError", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const firstLoan = makeLoan({
+      id: "00000000-0000-4000-8000-000000000601",
+      loan_code: "PJM-CFG1",
+      profiles: {
+        email: "rahasia.cfg@student.ums.ac.id",
+        full_name: "Nama Rahasia Config",
+        nim: "rahasia.cfg",
+      },
+    });
+    const secondLoan = makeLoan({
+      id: "00000000-0000-4000-8000-000000000602",
+      loan_code: "PJM-CFG2",
+    });
+
+    mockLoansIn.mockResolvedValue({
+      data: [firstLoan, secondLoan],
+      error: null,
+    });
+    mockSendEmail.mockRejectedValueOnce(
+      new EmailConfigError("BREVO_API_KEY wajib diatur di lingkungan produksi."),
+    );
+
+    const response = await GET(makeCronRequest(`Bearer ${TEST_CRON_SECRET}`));
+    const json = await response.json();
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(json.error).toBeTruthy();
+    expect(mockSendEmail).toHaveBeenCalledTimes(1);
+    expect(mockReminderInsert).not.toHaveBeenCalled();
+
+    const logged = spy.mock.calls.flat().join(" ");
+    expect(logged).toContain("[cron/reminders] Email configuration error");
+    expect(logged).not.toContain("rahasia.cfg@student.ums.ac.id");
+    expect(logged).not.toContain("Nama Rahasia Config");
+    expect(logged).not.toContain("PJM-CFG1");
   });
 });

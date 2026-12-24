@@ -3,6 +3,7 @@ import {
   createLoanSchema,
   donateItemSchema,
   extractNimFromEmail,
+  isOwnedStoragePhotoUrl,
   isUmsStudentEmail,
   normalizeEmail,
   otpRequestSchema,
@@ -288,5 +289,154 @@ describe("donateItemSchema", () => {
       condition: "Baru",
     });
     expect(zeroQty.success).toBe(false);
+  });
+});
+
+describe("isOwnedStoragePhotoUrl", () => {
+  const SUPABASE_URL = "https://example.supabase.co";
+  const OWNER_ID = "00000000-0000-4000-8000-0000000000aa";
+  const OTHER_ID = "00000000-0000-4000-8000-0000000000bb";
+
+  it("accepts valid item and return photo URLs owned by the user", () => {
+    expect(
+      isOwnedStoragePhotoUrl(
+        `${SUPABASE_URL}/storage/v1/object/public/item-photos/${OWNER_ID}/items/123-kabel.webp`,
+        SUPABASE_URL,
+        OWNER_ID,
+      ),
+    ).toBe(true);
+
+    expect(
+      isOwnedStoragePhotoUrl(
+        `${SUPABASE_URL}/storage/v1/object/public/item-photos/${OWNER_ID}/returns/loan-1/bukti.jpg`,
+        `${SUPABASE_URL}/`,
+        OWNER_ID,
+      ),
+    ).toBe(true);
+  });
+
+  it("supports local http Supabase origins with exact port matching", () => {
+    const localUrl = "http://127.0.0.1:54321";
+    expect(
+      isOwnedStoragePhotoUrl(
+        `${localUrl}/storage/v1/object/public/item-photos/${OWNER_ID}/items/a.png`,
+        localUrl,
+        OWNER_ID,
+      ),
+    ).toBe(true);
+    expect(
+      isOwnedStoragePhotoUrl(
+        `http://127.0.0.1:9999/storage/v1/object/public/item-photos/${OWNER_ID}/items/a.png`,
+        localUrl,
+        OWNER_ID,
+      ),
+    ).toBe(false);
+  });
+
+  it("rejects external origins, wrong buckets, other users, and prefix collisions", () => {
+    expect(
+      isOwnedStoragePhotoUrl("https://evil.example/pixel.png", SUPABASE_URL, OWNER_ID),
+    ).toBe(false);
+    expect(
+      isOwnedStoragePhotoUrl(
+        `http://example.supabase.co/storage/v1/object/public/item-photos/${OWNER_ID}/items/a.webp`,
+        SUPABASE_URL,
+        OWNER_ID,
+      ),
+    ).toBe(false);
+    expect(
+      isOwnedStoragePhotoUrl(
+        `${SUPABASE_URL}/storage/v1/object/public/other-bucket/${OWNER_ID}/items/a.webp`,
+        SUPABASE_URL,
+        OWNER_ID,
+      ),
+    ).toBe(false);
+    expect(
+      isOwnedStoragePhotoUrl(
+        `${SUPABASE_URL}/storage/v1/object/public/item-photos/${OTHER_ID}/items/a.webp`,
+        SUPABASE_URL,
+        OWNER_ID,
+      ),
+    ).toBe(false);
+    expect(
+      isOwnedStoragePhotoUrl(
+        `${SUPABASE_URL}/storage/v1/object/public/item-photos/abcxyz/items/a.webp`,
+        SUPABASE_URL,
+        "abc",
+      ),
+    ).toBe(false);
+    expect(
+      isOwnedStoragePhotoUrl(
+        `${SUPABASE_URL}/storage/v1/object/public/item-photos/${OWNER_ID}/`,
+        SUPABASE_URL,
+        OWNER_ID,
+      ),
+    ).toBe(false);
+  });
+
+  it("rejects traversal, encoded slashes/dots, query/hash, userinfo, and missing config", () => {
+    expect(
+      isOwnedStoragePhotoUrl(
+        `${SUPABASE_URL}/storage/v1/object/public/item-photos/${OWNER_ID}/../${OTHER_ID}/a.webp`,
+        SUPABASE_URL,
+        OWNER_ID,
+      ),
+    ).toBe(false);
+    expect(
+      isOwnedStoragePhotoUrl(
+        `${SUPABASE_URL}/storage/v1/object/public/item-photos/${OWNER_ID}/%2e%2e/${OTHER_ID}/a.webp`,
+        SUPABASE_URL,
+        OWNER_ID,
+      ),
+    ).toBe(false);
+    expect(
+      isOwnedStoragePhotoUrl(
+        `${SUPABASE_URL}/storage/v1/object/public/item-photos/${OWNER_ID}/items%2fa.webp`,
+        SUPABASE_URL,
+        OWNER_ID,
+      ),
+    ).toBe(false);
+    expect(
+      isOwnedStoragePhotoUrl(
+        `${SUPABASE_URL}/storage/v1/object/public/item-photos/${OWNER_ID}//items/a.webp`,
+        SUPABASE_URL,
+        OWNER_ID,
+      ),
+    ).toBe(false);
+    expect(
+      isOwnedStoragePhotoUrl(
+        `${SUPABASE_URL}/storage/v1/object/public/item-photos/${OWNER_ID}/items/a.webp?redirect=evil`,
+        SUPABASE_URL,
+        OWNER_ID,
+      ),
+    ).toBe(false);
+    expect(
+      isOwnedStoragePhotoUrl(
+        `${SUPABASE_URL}/storage/v1/object/public/item-photos/${OWNER_ID}/items/a.webp#frag`,
+        SUPABASE_URL,
+        OWNER_ID,
+      ),
+    ).toBe(false);
+    expect(
+      isOwnedStoragePhotoUrl(
+        `https://user:pass@example.supabase.co/storage/v1/object/public/item-photos/${OWNER_ID}/items/a.webp`,
+        SUPABASE_URL,
+        OWNER_ID,
+      ),
+    ).toBe(false);
+    expect(
+      isOwnedStoragePhotoUrl(
+        `${SUPABASE_URL}/storage/v1/object/public/item-photos/${OWNER_ID}/items/a.webp`,
+        null,
+        OWNER_ID,
+      ),
+    ).toBe(false);
+    expect(
+      isOwnedStoragePhotoUrl(
+        `${SUPABASE_URL}/storage/v1/object/public/item-photos/${OWNER_ID}/items/a.webp`,
+        SUPABASE_URL,
+        "../bad",
+      ),
+    ).toBe(false);
   });
 });

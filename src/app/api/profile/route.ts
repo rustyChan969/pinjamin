@@ -1,14 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getCurrentStudent } from "@/lib/auth/session";
+import { FULL_NAME_MAX_LENGTH } from "@/lib/domain/constants";
+import { fullNameSchema } from "@/lib/domain/validation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const updateProfileSchema = z.object({
-  fullName: z
-    .string({ error: "Nama lengkap wajib diisi." })
-    .trim()
-    .min(2, "Nama lengkap minimal 2 karakter.")
-    .max(100, "Nama lengkap maksimal 100 karakter."),
+  fullName: fullNameSchema,
 });
 
 function jsonNoStore(body: unknown, status: number): NextResponse {
@@ -54,7 +52,7 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
       {
         error:
           parsed.error.issues[0]?.message ??
-          "Nama lengkap tidak valid. Gunakan 2 sampai 100 karakter.",
+          `Nama lengkap tidak valid. Gunakan 2 sampai ${FULL_NAME_MAX_LENGTH} karakter.`,
       },
       422,
     );

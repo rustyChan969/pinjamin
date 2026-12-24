@@ -155,7 +155,7 @@ export function TopNav({
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder="Cari barang..."
               autoComplete="off"
-              className="h-full w-full min-w-0 bg-transparent px-2 text-sm text-ink-primary placeholder:text-ink-secondary focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+              className="h-full w-full min-w-0 bg-transparent px-2 text-base text-ink-primary placeholder:text-ink-secondary focus:outline-none md:text-sm [&::-webkit-search-cancel-button]:hidden"
             />
             {searchQuery.length > 0 && (
               <button

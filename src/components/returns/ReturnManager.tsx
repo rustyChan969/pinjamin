@@ -1115,7 +1115,7 @@ export function ReturnManager({
                               ? "Jelaskan bagian yang rusak atau kendala yang ditemukan..."
                               : "Tulis catatan singkat jika diperlukan..."
                           }
-                          className="min-h-24 rounded-xl border-border-strong bg-surface text-sm"
+                          className="min-h-24 rounded-xl border-border-strong bg-surface text-base md:text-sm"
                         />
                         <p className="text-right text-xs tabular-nums text-ink-muted">
                           {draft.notes.length}/500

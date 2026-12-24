@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  FULL_NAME_MAX_LENGTH,
   ITEM_CATEGORIES,
   ITEM_CONDITIONS,
   MAX_ACTIVE_UNITS,
@@ -13,6 +14,9 @@ const UMS_STUDENT_EMAIL_REGEX = new RegExp(`^[a-z0-9._%+-]+@${ESCAPED_UMS_DOMAIN
 const MAX_HTTP_URL_LENGTH = 2048;
 const STRICT_HTTP_URL_REGEX =
   /^https?:\/\/[^/?#\s\u0000-\u001f\u007f]+([/?#][^\s\u0000-\u001f\u007f]*)?$/i;
+const STORAGE_PUBLIC_ITEM_PHOTOS_PREFIX = "/storage/v1/object/public/item-photos/";
+const SAFE_STORAGE_OWNER_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
+const FORBIDDEN_ENCODED_PATH_REGEX = /%(?:2e|2f|5c)/i;
 
 function isHttpUrl(value: string): boolean {
   if (
@@ -27,6 +31,93 @@ function isHttpUrl(value: string): boolean {
   } catch {
     return false;
   }
+}
+
+export function isOwnedStoragePhotoUrl(
+  photoUrl: string,
+  supabaseUrl: string | null,
+  userId: string,
+): boolean {
+  if (!supabaseUrl || !userId || !SAFE_STORAGE_OWNER_ID_REGEX.test(userId)) {
+    return false;
+  }
+  if (!isHttpUrl(photoUrl)) {
+    return false;
+  }
+  if (
+    photoUrl.includes("?") ||
+    photoUrl.includes("#") ||
+    photoUrl.includes("\\") ||
+    FORBIDDEN_ENCODED_PATH_REGEX.test(photoUrl)
+  ) {
+    return false;
+  }
+
+  let expectedOrigin: string;
+  try {
+    const parsedSupabase = new URL(supabaseUrl);
+    if (
+      parsedSupabase.protocol !== "https:" &&
+      parsedSupabase.protocol !== "http:"
+    ) {
+      return false;
+    }
+    expectedOrigin = parsedSupabase.origin;
+  } catch {
+    return false;
+  }
+
+  let parsedPhoto: URL;
+  try {
+    parsedPhoto = new URL(photoUrl);
+  } catch {
+    return false;
+  }
+
+  if (
+    parsedPhoto.origin !== expectedOrigin ||
+    parsedPhoto.username !== "" ||
+    parsedPhoto.password !== "" ||
+    parsedPhoto.search !== "" ||
+    parsedPhoto.hash !== ""
+  ) {
+    return false;
+  }
+
+  const schemeSepIndex = photoUrl.indexOf("://");
+  const pathStartIndex =
+    schemeSepIndex >= 0 ? photoUrl.indexOf("/", schemeSepIndex + 3) : -1;
+  if (pathStartIndex < 0) {
+    return false;
+  }
+  const rawPathname = photoUrl.slice(pathStartIndex);
+  if (
+    rawPathname !== parsedPhoto.pathname ||
+    rawPathname.includes("..") ||
+    rawPathname.includes("//")
+  ) {
+    return false;
+  }
+
+  let decodedPathname: string;
+  try {
+    decodedPathname = decodeURIComponent(parsedPhoto.pathname);
+  } catch {
+    return false;
+  }
+  if (
+    decodedPathname.includes("..") ||
+    decodedPathname.includes("\\") ||
+    decodedPathname.includes("//")
+  ) {
+    return false;
+  }
+
+  const expectedPrefix = `${STORAGE_PUBLIC_ITEM_PHOTOS_PREFIX}${userId}/`;
+  return (
+    parsedPhoto.pathname.startsWith(expectedPrefix) &&
+    parsedPhoto.pathname.length > expectedPrefix.length
+  );
 }
 
 export function normalizeEmail(email: string): string {
@@ -75,12 +166,16 @@ const umsEmailSchema = z
   .transform(normalizeEmail)
   .refine(isUmsStudentEmail, `Gunakan email kampus @${UMS_EMAIL_DOMAIN}.`);
 
-const optionalFullNameSchema = z
-  .string()
+export const fullNameSchema = z
+  .string({ error: "Nama lengkap wajib diisi." })
   .trim()
   .min(2, "Nama lengkap minimal 2 karakter.")
-  .max(120, "Nama lengkap maksimal 120 karakter.")
-  .optional();
+  .max(
+    FULL_NAME_MAX_LENGTH,
+    `Nama lengkap maksimal ${FULL_NAME_MAX_LENGTH} karakter.`,
+  );
+
+const optionalFullNameSchema = fullNameSchema.optional();
 
 const httpUrlSchema = (emptyMessage: string, invalidMessage: string) =>
   z.string().trim().min(1, emptyMessage).refine(isHttpUrl, invalidMessage);

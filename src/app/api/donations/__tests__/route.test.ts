@@ -51,8 +51,8 @@ const TEST_STUDENT_BLANK_NAME = {
   },
 };
 
-const VALID_PHOTO_URL =
-  "https://example.supabase.co/storage/v1/object/public/item-photos/user/items/123-kabel.webp";
+const TEST_SUPABASE_URL = "https://example.supabase.co";
+const VALID_PHOTO_URL = `${TEST_SUPABASE_URL}/storage/v1/object/public/item-photos/${TEST_STUDENT_WITH_NAME.userId}/items/123-kabel.webp`;
 
 const CREATED_ITEM_ROW = {
   id: "00000000-0000-4000-8000-000000000055",
@@ -92,10 +92,12 @@ function validPayload(overrides: Record<string, unknown> = {}) {
 }
 
 const originalRackLocation = process.env.NEXT_PUBLIC_RACK_LOCATION;
+const originalSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 
 beforeEach(() => {
   vi.clearAllMocks();
   process.env.NEXT_PUBLIC_RACK_LOCATION = "Rak Uji Gedung A";
+  process.env.NEXT_PUBLIC_SUPABASE_URL = TEST_SUPABASE_URL;
   mockGetCurrentStudent.mockResolvedValue(TEST_STUDENT_WITH_NAME);
   mockProfileUpdateEq.mockResolvedValue({ error: null });
   mockItemInsertSingle.mockResolvedValue({
@@ -109,6 +111,11 @@ afterEach(() => {
     delete process.env.NEXT_PUBLIC_RACK_LOCATION;
   } else {
     process.env.NEXT_PUBLIC_RACK_LOCATION = originalRackLocation;
+  }
+  if (originalSupabaseUrl === undefined) {
+    delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+  } else {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = originalSupabaseUrl;
   }
   vi.restoreAllMocks();
 });
@@ -181,6 +188,49 @@ describe("POST /api/donations", () => {
       ),
     );
     expect(hugePhotoRes.status).toBe(422);
+    expect(mockFrom).not.toHaveBeenCalled();
+  });
+
+  it("returns 422 when photoUrl points outside the authenticated user storage folder", async () => {
+    const externalRes = await POST(
+      makeDonationRequest(
+        validPayload({ photoUrl: "https://evil.example/pixel.png" }),
+      ),
+    );
+    expect(externalRes.status).toBe(422);
+    expect((await externalRes.json()).error).toBe(
+      "URL foto harus berasal dari penyimpanan resmi aplikasi.",
+    );
+
+    const otherUserRes = await POST(
+      makeDonationRequest(
+        validPayload({
+          photoUrl: `${TEST_SUPABASE_URL}/storage/v1/object/public/item-photos/00000000-0000-4000-8000-0000000000bb/items/123-kabel.webp`,
+        }),
+      ),
+    );
+    expect(otherUserRes.status).toBe(422);
+    expect((await otherUserRes.json()).error).toBe(
+      "URL foto harus berasal dari penyimpanan resmi aplikasi.",
+    );
+
+    const traversalRes = await POST(
+      makeDonationRequest(
+        validPayload({
+          photoUrl: `${TEST_SUPABASE_URL}/storage/v1/object/public/item-photos/${TEST_STUDENT_WITH_NAME.userId}/%2e%2e/other/a.webp`,
+        }),
+      ),
+    );
+    expect(traversalRes.status).toBe(422);
+
+    const queryRes = await POST(
+      makeDonationRequest(
+        validPayload({
+          photoUrl: `${VALID_PHOTO_URL}?tracking=1`,
+        }),
+      ),
+    );
+    expect(queryRes.status).toBe(422);
     expect(mockFrom).not.toHaveBeenCalled();
   });
 

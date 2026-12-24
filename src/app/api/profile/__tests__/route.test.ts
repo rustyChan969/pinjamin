@@ -93,7 +93,7 @@ describe("PATCH /api/profile", () => {
     ["non-string fullName", { fullName: 12345 }],
     ["blank fullName", { fullName: "   " }],
     ["too short (1 char after trim)", { fullName: " A " }],
-    ["too long (101 chars)", { fullName: "A".repeat(101) }],
+    ["too long (121 chars)", { fullName: "A".repeat(121) }],
   ])("returns 422 for %s", async (_label, payload) => {
     const response = await PATCH(makePatchRequest(payload));
     const json = await response.json();
@@ -125,7 +125,7 @@ describe("PATCH /api/profile", () => {
     expect(mockSelect).toHaveBeenCalledWith("full_name");
   });
 
-  it("accepts boundary lengths of 2 and 100 characters", async () => {
+  it("accepts boundary lengths of 2 and 120 characters", async () => {
     mockSingle.mockResolvedValueOnce({
       data: { full_name: "AB" },
       error: null,
@@ -133,7 +133,7 @@ describe("PATCH /api/profile", () => {
     const minRes = await PATCH(makePatchRequest({ fullName: "AB" }));
     expect(minRes.status).toBe(200);
 
-    const maxName = "B".repeat(100);
+    const maxName = "B".repeat(120);
     mockSingle.mockResolvedValueOnce({
       data: { full_name: maxName },
       error: null,
