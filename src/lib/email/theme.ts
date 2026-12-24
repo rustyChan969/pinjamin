@@ -1,0 +1,26 @@
+// Centralized email palette mirroring DESIGN.md because email clients such as
+// Gmail strip CSS custom properties and external stylesheets.
+export const EMAIL_THEME = {
+  bgCanvas: "#f8fafc",
+  surface: "#ffffff",
+  surfaceSubtle: "#f1f5f9",
+  surfaceWarm: "#fdfbf7",
+  border: "#e2e8f0",
+  borderStrong: "#cbd5e1",
+  inkPrimary: "#0f172a",
+  inkSecondary: "#475569",
+  inkMuted: "#64748b",
+  bluePrimary: "#1d4ed8",
+  bluePrimaryHover: "#1e40af",
+  blueSoft: "#eff6ff",
+  blueSoftBorder: "#bfdbfe",
+  skyAccent: "#0284c7",
+  statusOkBg: "#ecfdf5",
+  statusOkText: "#047857",
+  statusWarnBg: "#fffbeb",
+  statusWarnText: "#b45309",
+  statusDangerBg: "#fef2f2",
+  statusDangerText: "#b91c1c",
+  fontDisplay: "'Bricolage Grotesque', 'Segoe UI', Arial, sans-serif",
+  fontBody: "'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif",
+} as const;
