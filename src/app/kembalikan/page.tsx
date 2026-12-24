@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { AlertCircle, LockKeyhole } from "lucide-react";
+import { AlertCircle } from "lucide-react";
+import { LoginCard } from "@/components/auth/LoginCard";
 import { AppShell } from "@/components/layout/AppShell";
 import {
   ReturnManager,
@@ -154,33 +154,13 @@ export default async function ReturnsPage() {
   if (!student) {
     return (
       <AppShell>
-        <section className="mx-auto max-w-lg rounded-2xl border border-border bg-surface-warm p-6 sm:p-7">
-          <div className="flex size-11 items-center justify-center rounded-xl bg-blue-soft text-primary">
-            <LockKeyhole aria-hidden="true" className="size-5" />
-          </div>
-          <h1 className="mt-4 font-heading text-2xl font-bold text-ink-primary">
-            Masuk untuk mengelola pengembalian
-          </h1>
-          <p className="mt-2 text-sm leading-relaxed text-ink-secondary">
-            Daftar barang yang sedang kamu pinjam, pengembalian mandiri, dan
-            pembatalan 15 menit pertama hanya tersedia untuk akun mahasiswa UMS
-            yang sudah masuk.
-          </p>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <Link
-              href="/masuk?next=/kembalikan"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-blue-primary-hover"
-            >
-              Masuk dengan Email UMS
-            </Link>
-            <Link
-              href="/"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-border-strong bg-surface px-4 text-sm font-semibold text-ink-primary transition-colors hover:bg-surface-subtle"
-            >
-              Lihat katalog
-            </Link>
-          </div>
-        </section>
+        <div className="py-2 sm:py-6">
+          <LoginCard
+            nextPath="/kembalikan"
+            heading="Masuk untuk mengelola pengembalian"
+            description="Daftar barang yang sedang kamu pinjam, pengembalian mandiri, dan pembatalan 15 menit pertama hanya tersedia untuk akun mahasiswa UMS yang sudah masuk."
+          />
+        </div>
       </AppShell>
     );
   }
