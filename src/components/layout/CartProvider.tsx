@@ -122,6 +122,7 @@ interface CartContextValue {
   hasActiveFilters: boolean;
   resetFilters: (options?: ResetFilterOptions) => void;
   isHydrated: boolean;
+  cartHydrated: boolean;
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -147,18 +148,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const skipNextPersistRef = useRef(false);
 
   useEffect(() => {
+    let storedCart: Record<string, CartEntry> = {};
     try {
-      const storedCart = parsePersistedCart(
+      storedCart = parsePersistedCart(
         window.localStorage.getItem(CART_STORAGE_KEY),
       );
-      if (Object.keys(storedCart).length > 0) {
-        skipNextPersistRef.current = true;
-        dispatch({ type: "HYDRATE_CART", items: storedCart });
-      }
     } catch {
       // Storage tidak tersedia pada konteks privat tertentu.
     } finally {
       hydratedRef.current = true;
+      skipNextPersistRef.current = true;
+      dispatch({ type: "HYDRATE_CART", items: storedCart });
     }
 
     const handleStorage = (event: StorageEvent) => {
@@ -298,9 +298,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       hasActiveFilters,
       resetFilters,
       isHydrated,
+      cartHydrated: state.hydrated,
     }),
     [
       state.items,
+      state.hydrated,
       entries,
       totalUnits,
       distinctCount,

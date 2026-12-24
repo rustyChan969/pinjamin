@@ -28,6 +28,7 @@ export interface CartState {
   lastAddedId: string | null;
   feedbackSeq: number;
   feedbackKind: CartFeedbackKind;
+  hydrated: boolean;
 }
 
 export interface StockUpdateEntry {
@@ -68,6 +69,7 @@ export const initialCartState: CartState = {
   lastAddedId: null,
   feedbackSeq: 0,
   feedbackKind: null,
+  hydrated: false,
 };
 
 export function getTotalCartUnits(items: Record<string, CartEntry>): number {
@@ -193,6 +195,7 @@ export function cartReducer(state: CartState, action: CartAction): CartState {
       }
 
       return {
+        ...state,
         items: {
           ...state.items,
           [item.itemId]: {
@@ -318,6 +321,7 @@ export function cartReducer(state: CartState, action: CartAction): CartState {
       return {
         ...initialCartState,
         feedbackSeq: state.feedbackSeq,
+        hydrated: state.hydrated,
       };
     }
 
@@ -381,6 +385,7 @@ export function cartReducer(state: CartState, action: CartAction): CartState {
       return {
         ...state,
         items: sanitizeCartItems(action.items),
+        hydrated: true,
       };
     }
 

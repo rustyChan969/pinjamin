@@ -252,4 +252,28 @@ describe("cartReducer", () => {
     expect(parsed["item-a"]?.quantity).toBe(5);
     expect(parsed["bad-item"]).toBeUndefined();
   });
+
+  it("tracks hydrated state across HYDRATE_CART and preserves it on CLEAR_CART", () => {
+    expect(initialCartState.hydrated).toBe(false);
+
+    const hydratedEmpty = cartReducer(initialCartState, {
+      type: "HYDRATE_CART",
+      items: {},
+    });
+    expect(hydratedEmpty.hydrated).toBe(true);
+    expect(hydratedEmpty.items).toEqual({});
+
+    const hydratedWithItem = cartReducer(initialCartState, {
+      type: "HYDRATE_CART",
+      items: {
+        "item-a": { ...itemA, quantity: 1 },
+      },
+    });
+    expect(hydratedWithItem.hydrated).toBe(true);
+    expect(hydratedWithItem.items["item-a"]?.quantity).toBe(1);
+
+    const cleared = cartReducer(hydratedWithItem, { type: "CLEAR_CART" });
+    expect(cleared.hydrated).toBe(true);
+    expect(cleared.items).toEqual({});
+  });
 });

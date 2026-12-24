@@ -135,12 +135,34 @@ export function ItemCard({
 }: ItemCardProps) {
   const cardRef = useRef<HTMLElement>(null);
   const lastSeqRef = useRef(0);
+  const incrementBtnRef = useRef<HTMLButtonElement>(null);
+  const decrementBtnRef = useRef<HTMLButtonElement>(null);
+  const focusStepperPendingRef = useRef(false);
 
   const isOutOfStock = item.quantity_available <= 0;
   const isSelected = quantityInCart > 0;
   const isAtStockLimit = quantityInCart >= item.quantity_available;
   const isAtQuotaLimit = remainingQuota <= 0;
   const isIncrementLimited = isAtStockLimit || isAtQuotaLimit;
+
+  // Move focus into the newly mounted stepper only after a user-initiated 0 -> 1 transition.
+  useEffect(() => {
+    if (!isSelected || !focusStepperPendingRef.current) {
+      return;
+    }
+    focusStepperPendingRef.current = false;
+    const target = !isIncrementLimited
+      ? incrementBtnRef.current
+      : decrementBtnRef.current;
+    target?.focus();
+  }, [isSelected, isIncrementLimited]);
+
+  const handleFirstAdd = () => {
+    if (!isIncrementLimited) {
+      focusStepperPendingRef.current = true;
+    }
+    onAdd(item);
+  };
 
   // Replay one-shot pop without remounting interactive buttons (preserves keyboard focus).
   useEffect(() => {
@@ -185,6 +207,7 @@ export function ItemCard({
       className="animate-stepper-in grid min-h-[44px] w-full grid-cols-[minmax(44px,1fr)_auto_minmax(44px,1fr)] items-center overflow-hidden rounded-xl border border-primary bg-blue-soft"
     >
       <button
+        ref={decrementBtnRef}
         type="button"
         onClick={() => onDecrement(item.id)}
         aria-label={`Kurangi jumlah ${item.name}`}
@@ -199,6 +222,7 @@ export function ItemCard({
         {quantityInCart}
       </span>
       <button
+        ref={incrementBtnRef}
         type="button"
         onClick={() => onAdd(item)}
         aria-label={
@@ -219,7 +243,7 @@ export function ItemCard({
   ) : (
     <button
       type="button"
-      onClick={() => onAdd(item)}
+      onClick={handleFirstAdd}
       aria-label={`Tambah ${item.name} ke daftar pinjam`}
       className="flex min-h-[44px] w-full items-center justify-center gap-1 rounded-xl border border-blue-soft-border bg-blue-soft px-3 text-sm font-semibold text-primary transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground active:translate-y-px"
     >

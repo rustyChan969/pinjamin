@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { AlertCircle, MapPin, Minus, Plus, X } from "lucide-react";
 import { ItemMedia, StockTag } from "@/components/catalog/ItemCard";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import type { CartError } from "@/lib/cart/cart-reducer";
-import { MAX_ACTIVE_UNITS } from "@/lib/domain/constants";
+import { MAX_ACTIVE_UNITS, MAX_BORROW_DAYS } from "@/lib/domain/constants";
 import { cn } from "@/lib/utils";
 import type { Item } from "@/types/database";
 
@@ -42,16 +43,49 @@ export function ItemDetailSheet({
   onAdd,
   onDecrement,
 }: ItemDetailSheetProps) {
+  const incrementBtnRef = useRef<HTMLButtonElement>(null);
+  const decrementBtnRef = useRef<HTMLButtonElement>(null);
+  const focusStepperPendingRef = useRef(false);
+
+  const isOutOfStock = (item?.quantity_available ?? 0) <= 0;
+  const isAtStockLimit = item ? quantityInCart >= item.quantity_available : false;
+  const isAtQuotaLimit = remainingQuota <= 0;
+  const isIncrementLimited = isAtStockLimit || isAtQuotaLimit;
+  const isSelected = quantityInCart > 0;
+  const itemId = item?.id ?? null;
+
+  useEffect(() => {
+    if (!open || !itemId) {
+      focusStepperPendingRef.current = false;
+      return;
+    }
+    if (!isSelected || !focusStepperPendingRef.current) {
+      return;
+    }
+    focusStepperPendingRef.current = false;
+    const target = !isIncrementLimited
+      ? incrementBtnRef.current
+      : decrementBtnRef.current;
+    target?.focus();
+  }, [open, itemId, isSelected, isIncrementLimited]);
+
+  useEffect(() => {
+    focusStepperPendingRef.current = false;
+  }, [itemId]);
+
   if (!item) {
     return null;
   }
 
-  const isOutOfStock = item.quantity_available <= 0;
-  const isAtStockLimit = quantityInCart >= item.quantity_available;
-  const isAtQuotaLimit = remainingQuota <= 0;
-  const isIncrementLimited = isAtStockLimit || isAtQuotaLimit;
   const resolvedLocation =
     item.location_label.trim() || rackLocation || "Lokasi rak belum diatur";
+
+  const handleFirstAdd = () => {
+    if (!isIncrementLimited) {
+      focusStepperPendingRef.current = true;
+    }
+    onAdd(item);
+  };
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -153,17 +187,20 @@ export function ItemDetailSheet({
             <span className="font-semibold tabular-nums text-ink-primary">
               {MAX_ACTIVE_UNITS} unit
             </span>{" "}
-            per mahasiswa.{" "}
-            {activeBorrowedUnits > 0 ? (
-              <span>
+            per mahasiswa dengan durasi maksimal{" "}
+            <span className="font-semibold tabular-nums text-ink-primary">
+              {MAX_BORROW_DAYS} hari (WIB)
+            </span>
+            .
+            {activeBorrowedUnits > 0 && (
+              <>
+                {" "}
                 Saat ini kamu sedang meminjam{" "}
                 <span className="font-semibold tabular-nums text-ink-primary">
                   {activeBorrowedUnits} unit
                 </span>
                 .
-              </span>
-            ) : (
-              <span>Kamu bisa meminjam maksimal 3 hari (WIB).</span>
+              </>
             )}
           </p>
 
@@ -198,6 +235,7 @@ export function ItemDetailSheet({
                 className="grid min-h-[48px] w-[156px] shrink-0 grid-cols-[48px_1fr_48px] items-center overflow-hidden rounded-xl border border-primary bg-blue-soft"
               >
                 <button
+                  ref={decrementBtnRef}
                   type="button"
                   onClick={() => onDecrement(item.id)}
                   aria-label={`Kurangi jumlah ${item.name}`}
@@ -216,6 +254,7 @@ export function ItemDetailSheet({
                   {quantityInCart}
                 </span>
                 <button
+                  ref={incrementBtnRef}
                   type="button"
                   onClick={() => onAdd(item)}
                   aria-label={
@@ -248,7 +287,7 @@ export function ItemDetailSheet({
           ) : (
             <Button
               type="button"
-              onClick={() => onAdd(item)}
+              onClick={handleFirstAdd}
               className="min-h-[48px] w-full rounded-xl text-sm font-semibold hover:bg-blue-primary-hover"
             >
               Tambah ke Daftar Pinjam

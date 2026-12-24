@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  AlertCircle,
   AlertTriangle,
   LayoutGrid,
   List,
@@ -88,19 +89,20 @@ export function CatalogView({
     setOnlyAvailable,
     hasActiveFilters,
     resetFilters,
+    cartHydrated,
   } = useCart();
 
   useEffect(() => {
     setActiveBorrowedUnits(activeBorrowedUnits);
   }, [activeBorrowedUnits, setActiveBorrowedUnits]);
 
-  // Only prune/reconcile persisted cart against real server stock when the catalog fetch succeeded.
+  // Only prune/reconcile persisted cart against real server stock after hydration completes and catalog fetch succeeded.
   useEffect(() => {
-    if (catalogError !== null) {
+    if (!cartHydrated || catalogError !== null) {
       return;
     }
     syncStock(buildStockSnapshotMap(initialItems), true);
-  }, [catalogError, initialItems, syncStock]);
+  }, [cartHydrated, catalogError, initialItems, syncStock]);
 
   const filteredItems = useMemo(
     () =>
@@ -464,6 +466,26 @@ export function CatalogView({
           </SheetHeader>
 
           <div className="flex-1 space-y-3 overflow-y-auto px-5 pb-4">
+            {!onCheckout && (
+              <p className="rounded-xl border border-border bg-surface-subtle px-3 py-2.5 text-xs leading-relaxed text-ink-secondary">
+                Konfirmasi peminjaman belum tersedia pada ringkasan ini. Pilihan
+                barang kamu tetap tersimpan di perangkat ini.
+              </p>
+            )}
+
+            {lastError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-status-danger-text/25 bg-status-danger-bg px-3 py-2.5 text-xs font-medium text-status-danger-text"
+              >
+                <AlertCircle
+                  aria-hidden="true"
+                  className="mt-0.5 size-4 shrink-0"
+                />
+                <span>{lastError.message}</span>
+              </div>
+            )}
+
             {hasOverdue && (
               <div
                 role="alert"
