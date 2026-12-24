@@ -112,15 +112,20 @@ export function TopNav({
                 >
                   <span>{item.label}</span>
                   {showBadge && (
-                    <span
-                      aria-label={`${activeLoansCount} pinjaman aktif${hasOverdue ? ", ada yang terlambat" : ""}`}
-                      className={cn(
-                        "inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none tabular-nums text-primary-foreground",
-                        hasOverdue ? "bg-status-danger-text" : "bg-primary",
-                      )}
-                    >
-                      {badgeLabel}
-                    </span>
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none tabular-nums text-primary-foreground",
+                          hasOverdue ? "bg-status-danger-text" : "bg-primary",
+                        )}
+                      >
+                        {badgeLabel}
+                      </span>
+                      <span className="sr-only">
+                        {`, ${activeLoansCount} pinjaman aktif${hasOverdue ? ", ada yang terlambat" : ""}`}
+                      </span>
+                    </>
                   )}
                   {isActive && (
                     <span
@@ -208,7 +213,7 @@ export function TopNav({
             aria-hidden={!isFilterOpen}
             inert={!isFilterOpen}
             data-open={isFilterOpen}
-            className="filter-overlay-panel absolute inset-x-0 top-full z-50 rounded-b-3xl border-b border-border bg-surface shadow-overlay"
+            className="filter-overlay-panel absolute inset-x-0 top-full z-50 max-h-[calc(100dvh-62px)] overflow-y-auto overscroll-contain rounded-b-3xl border-b border-border bg-surface shadow-overlay"
           >
             <div className="mx-auto w-full max-w-5xl px-4 pb-5 pt-4 sm:px-6">
               <div className="mb-4 flex items-center justify-between gap-2">

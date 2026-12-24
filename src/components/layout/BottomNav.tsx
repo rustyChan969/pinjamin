@@ -65,15 +65,20 @@ export function BottomNav({
                   strokeWidth={isActive ? 2.4 : 1.8}
                 />
                 {showBadge && (
-                  <span
-                    aria-label={`${activeLoansCount} pinjaman aktif${hasOverdue ? ", ada yang terlambat" : ""}`}
-                    className={cn(
-                      "absolute -right-2.5 -top-1.5 inline-flex min-w-[18px] items-center justify-center rounded-full px-1 py-0.5 text-[10px] font-bold leading-none tabular-nums text-primary-foreground ring-2 ring-surface",
-                      hasOverdue ? "bg-status-danger-text" : "bg-primary",
-                    )}
-                  >
-                    {badgeLabel}
-                  </span>
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "absolute -right-2.5 -top-1.5 inline-flex min-w-[18px] items-center justify-center rounded-full px-1 py-0.5 text-[10px] font-bold leading-none tabular-nums text-primary-foreground ring-2 ring-surface",
+                        hasOverdue ? "bg-status-danger-text" : "bg-primary",
+                      )}
+                    >
+                      {badgeLabel}
+                    </span>
+                    <span className="sr-only">
+                      {`, ${activeLoansCount} pinjaman aktif${hasOverdue ? ", ada yang terlambat" : ""}`}
+                    </span>
+                  </>
                 )}
               </span>
               <span className="leading-none">{label}</span>

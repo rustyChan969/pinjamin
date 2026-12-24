@@ -194,7 +194,7 @@
 .filter-overlay-panel {
   opacity: 0;
   transform: translateY(-10px);
-  clip-path: inset(0 0 100% 0 round 0 0 22px 22px);
+  clip-path: inset(0 -48px 100% -48px);
   pointer-events: none;
   visibility: hidden;
   transition:
@@ -207,7 +207,7 @@
 .filter-overlay-panel[data-open="true"] {
   opacity: 1;
   transform: translateY(0);
-  clip-path: inset(0 0 0% 0 round 0 0 22px 22px);
+  clip-path: inset(0 -48px -60px -48px);
   pointer-events: auto;
   visibility: visible;
   transition:
