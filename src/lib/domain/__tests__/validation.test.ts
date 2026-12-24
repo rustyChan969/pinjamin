@@ -1,0 +1,217 @@
+import { describe, expect, it } from "vitest";
+import {
+  createLoanSchema,
+  donateItemSchema,
+  extractNimFromEmail,
+  isUmsStudentEmail,
+  normalizeEmail,
+  otpRequestSchema,
+  otpVerifySchema,
+  returnItemsSchema,
+  sanitizeNextPath,
+} from "@/lib/domain/validation";
+
+const ITEM_ID_1 = "11111111-1111-4111-8111-111111111111";
+const ITEM_ID_2 = "22222222-2222-4222-8222-222222222222";
+const LOAN_ID = "33333333-3333-4333-8333-333333333333";
+const LOAN_ITEM_ID = "44444444-4444-4444-8444-444444444444";
+
+describe("email normalization, UMS domain validation, and NIM extraction", () => {
+  it("normalizes surrounding whitespace and uppercase characters", () => {
+    expect(normalizeEmail("  L200250268@Student.UMS.ac.id ")).toBe(
+      "l200250268@student.ums.ac.id",
+    );
+  });
+
+  it("accepts valid UMS student email with whitespace and mixed case", () => {
+    expect(isUmsStudentEmail("  L200250268@Student.UMS.ac.id ")).toBe(true);
+  });
+
+  it("extracts uppercase NIM from valid UMS student email", () => {
+    expect(extractNimFromEmail("  L200250268@Student.UMS.ac.id ")).toBe("L200250268");
+  });
+
+  it("rejects non-UMS and malformed emails", () => {
+    expect(isUmsStudentEmail("user@gmail.com")).toBe(false);
+    expect(isUmsStudentEmail("user@student.ums.ac.id.evil.com")).toBe(false);
+    expect(isUmsStudentEmail("@student.ums.ac.id")).toBe(false);
+    expect(isUmsStudentEmail("user@ums.ac.id")).toBe(false);
+    expect(() => extractNimFromEmail("user@gmail.com")).toThrow();
+  });
+});
+
+describe("sanitizeNextPath", () => {
+  it("preserves safe single-slash internal paths and query strings", () => {
+    expect(sanitizeNextPath("/kembalikan")).toBe("/kembalikan");
+    expect(sanitizeNextPath("/donasi?step=preview")).toBe("/donasi?step=preview");
+  });
+
+  it("blocks protocol-relative, absolute, backslash, and empty targets", () => {
+    expect(sanitizeNextPath("//evil.com")).toBe("/");
+    expect(sanitizeNextPath("https://evil.com")).toBe("/");
+    expect(sanitizeNextPath("/\\evil.com")).toBe("/");
+    expect(sanitizeNextPath("javascript:alert(1)")).toBe("/");
+    expect(sanitizeNextPath("")).toBe("/");
+    expect(sanitizeNextPath(null)).toBe("/");
+    expect(sanitizeNextPath(undefined)).toBe("/");
+  });
+});
+
+describe("otp schemas", () => {
+  it("accepts and normalizes UMS email in otpRequestSchema", () => {
+    const result = otpRequestSchema.safeParse({ email: "  L200250268@Student.UMS.ac.id " });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.email).toBe("l200250268@student.ums.ac.id");
+    }
+  });
+
+  it("rejects non-UMS email in otpRequestSchema", () => {
+    const result = otpRequestSchema.safeParse({ email: "user@gmail.com" });
+    expect(result.success).toBe(false);
+  });
+
+  it("validates 6-digit numeric OTP in otpVerifySchema", () => {
+    expect(
+      otpVerifySchema.safeParse({ email: "l200250268@student.ums.ac.id", token: "123456" }).success,
+    ).toBe(true);
+    expect(
+      otpVerifySchema.safeParse({ email: "l200250268@student.ums.ac.id", token: "12345" }).success,
+    ).toBe(false);
+    expect(
+      otpVerifySchema.safeParse({ email: "l200250268@student.ums.ac.id", token: "12a456" }).success,
+    ).toBe(false);
+  });
+});
+
+describe("createLoanSchema", () => {
+  it("accepts valid loan request up to 3 total units", () => {
+    const result = createLoanSchema.safeParse({
+      items: [
+        { itemId: ITEM_ID_1, quantity: 2 },
+        { itemId: ITEM_ID_2, quantity: 1 },
+      ],
+      dueDate: "2026-12-27",
+      notes: "Untuk praktikum",
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects combined quantities exceeding 3 units", () => {
+    const result = createLoanSchema.safeParse({
+      items: [
+        { itemId: ITEM_ID_1, quantity: 2 },
+        { itemId: ITEM_ID_2, quantity: 2 },
+      ],
+      dueDate: "2026-12-27",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects duplicate itemId entries in one request", () => {
+    const result = createLoanSchema.safeParse({
+      items: [
+        { itemId: ITEM_ID_1, quantity: 1 },
+        { itemId: ITEM_ID_1, quantity: 1 },
+      ],
+      dueDate: "2026-12-27",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects invalid calendar dates for dueDate", () => {
+    const result = createLoanSchema.safeParse({
+      items: [{ itemId: ITEM_ID_1, quantity: 1 }],
+      dueDate: "2026-02-30",
+    });
+    expect(result.success).toBe(false);
+  });
+});
+
+describe("returnItemsSchema", () => {
+  it("rejects damaged condition with blank or whitespace notes", () => {
+    expect(
+      returnItemsSchema.safeParse({
+        loanId: LOAN_ID,
+        returns: [{ loanItemId: LOAN_ITEM_ID, condition: "damaged", notes: "" }],
+      }).success,
+    ).toBe(false);
+
+    expect(
+      returnItemsSchema.safeParse({
+        loanId: LOAN_ID,
+        returns: [{ loanItemId: LOAN_ITEM_ID, condition: "damaged", notes: "   " }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it("accepts damaged condition with non-empty notes and good condition without notes", () => {
+    expect(
+      returnItemsSchema.safeParse({
+        loanId: LOAN_ID,
+        returns: [
+          { loanItemId: LOAN_ITEM_ID, condition: "damaged", notes: "Kabel putus di ujung" },
+        ],
+      }).success,
+    ).toBe(true);
+
+    expect(
+      returnItemsSchema.safeParse({
+        loanId: LOAN_ID,
+        returns: [{ loanItemId: LOAN_ITEM_ID, condition: "good" }],
+      }).success,
+    ).toBe(true);
+  });
+
+  it("rejects non-http photoUrl schemes", () => {
+    const result = returnItemsSchema.safeParse({
+      loanId: LOAN_ID,
+      returns: [
+        {
+          loanItemId: LOAN_ITEM_ID,
+          condition: "good",
+          photoUrl: "javascript:alert(1)",
+        },
+      ],
+    });
+    expect(result.success).toBe(false);
+  });
+});
+
+describe("donateItemSchema", () => {
+  it("rejects empty or invalid photoUrl", () => {
+    expect(
+      donateItemSchema.safeParse({
+        photoUrl: "",
+        name: "Charger Type-C",
+        category: "Elektronik & Kabel",
+        quantity: 1,
+        condition: "Baik / Layak Pakai",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      donateItemSchema.safeParse({
+        photoUrl: "ftp://example.com/photo.webp",
+        name: "Charger Type-C",
+        category: "Elektronik & Kabel",
+        quantity: 1,
+        condition: "Baik / Layak Pakai",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("accepts valid donation payload and defaults quantity to 1", () => {
+    const result = donateItemSchema.safeParse({
+      photoUrl: "https://example.com/photo.webp",
+      name: "Charger Type-C",
+      category: "Elektronik & Kabel",
+      condition: "Baru",
+      description: "Panjang kabel 1 meter",
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.quantity).toBe(1);
+    }
+  });
+});
