@@ -122,7 +122,10 @@ export async function POST(request: NextRequest) {
     }
 
     if (!isUmsStudentEmail(data.user.email ?? "")) {
-      await supabase.auth.signOut();
+      const { error: signOutError } = await supabase.auth.signOut();
+      if (signOutError) {
+        await supabase.auth.signOut({ scope: "local" });
+      }
       return applyCookies(
         NextResponse.json(
           {

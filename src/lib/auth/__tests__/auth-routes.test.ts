@@ -307,6 +307,60 @@ describe("POST /api/auth/otp", () => {
     expect(mockAuth.signOut).toHaveBeenCalledTimes(1);
   });
 
+  it("falls back to local signOut and clears cookies when global signOut fails on non-UMS verifyOtp", async () => {
+    mockAuth.verifyOtp.mockImplementation(async () => {
+      lastServerCookies?.setAll?.(
+        [
+          {
+            name: "sb-auth-token",
+            value: "temporary-non-ums-otp-session",
+            options: { path: "/", httpOnly: true },
+          },
+        ],
+        {
+          "Cache-Control": "private, no-cache, no-store, must-revalidate, max-age=0",
+        },
+      );
+      return {
+        data: {
+          user: { id: "user-bad", email: "outsider@gmail.com" },
+        },
+        error: null,
+      };
+    });
+    mockAuth.signOut.mockImplementationOnce(async () => ({
+      error: { message: "logout endpoint unavailable" },
+    }));
+    mockAuth.signOut.mockImplementationOnce(async () => {
+      lastServerCookies?.setAll?.(
+        [
+          {
+            name: "sb-auth-token",
+            value: "",
+            options: { path: "/", maxAge: 0 },
+          },
+        ],
+        {},
+      );
+      return { error: null };
+    });
+
+    const response = await otpPost(
+      makeJsonRequest({
+        action: "verify",
+        email: "l200250268@student.ums.ac.id",
+        token: "123456",
+      }),
+    );
+
+    expect(response.status).toBe(403);
+    expect(mockAuth.signOut).toHaveBeenCalledTimes(2);
+    expect(mockAuth.signOut).toHaveBeenNthCalledWith(1);
+    expect(mockAuth.signOut).toHaveBeenNthCalledWith(2, { scope: "local" });
+    expect(response.cookies.get("sb-auth-token")?.value).toBe("");
+    expect(response.headers.get("cache-control")).toContain("no-store");
+  });
+
   it("returns 401 when verifyOtp fails", async () => {
     mockAuth.verifyOtp.mockResolvedValue({
       data: { user: null },
@@ -378,6 +432,60 @@ describe("GET /auth/callback", () => {
 
     expect(mockAuth.exchangeCodeForSession).toHaveBeenCalledWith("oauth-code-123");
     expect(mockAuth.signOut).toHaveBeenCalledTimes(1);
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(
+      "https://pinjam.test/masuk?error=invalid_domain",
+    );
+    expect(response.cookies.get("sb-auth-token")?.value).toBe("");
+    expect(response.headers.get("cache-control")).toContain("no-store");
+  });
+
+  it("falls back to local signOut and clears cookies when global signOut fails on non-UMS Google callback", async () => {
+    mockAuth.exchangeCodeForSession.mockImplementation(async () => {
+      lastServerCookies?.setAll?.(
+        [
+          {
+            name: "sb-auth-token",
+            value: "temporary-non-ums-session",
+            options: { path: "/", httpOnly: true },
+          },
+        ],
+        {
+          "Cache-Control": "private, no-cache, no-store, must-revalidate, max-age=0",
+        },
+      );
+      return {
+        data: {
+          user: { id: "user-non-ums", email: "someone@gmail.com" },
+        },
+        error: null,
+      };
+    });
+    mockAuth.signOut.mockImplementationOnce(async () => ({
+      error: { message: "network error on global logout" },
+    }));
+    mockAuth.signOut.mockImplementationOnce(async () => {
+      lastServerCookies?.setAll?.(
+        [
+          {
+            name: "sb-auth-token",
+            value: "",
+            options: { path: "/", maxAge: 0 },
+          },
+        ],
+        {},
+      );
+      return { error: null };
+    });
+
+    const request = new NextRequest(
+      "https://pinjam.test/auth/callback?code=oauth-code-123&next=/kembalikan",
+    );
+    const response = await callbackGet(request);
+
+    expect(mockAuth.signOut).toHaveBeenCalledTimes(2);
+    expect(mockAuth.signOut).toHaveBeenNthCalledWith(1);
+    expect(mockAuth.signOut).toHaveBeenNthCalledWith(2, { scope: "local" });
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toBe(
       "https://pinjam.test/masuk?error=invalid_domain",
