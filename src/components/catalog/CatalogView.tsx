@@ -102,6 +102,7 @@ export function CatalogView({
     return () => {
       if (checkoutFrameRef.current !== null) {
         window.cancelAnimationFrame(checkoutFrameRef.current);
+        checkoutFrameRef.current = null;
       }
     };
   }, []);
@@ -115,7 +116,6 @@ export function CatalogView({
     if (params.get("checkout") !== "1") {
       return;
     }
-    handledCheckoutParamRef.current = true;
 
     const hasLiveCartItems =
       catalogError !== null
@@ -128,8 +128,12 @@ export function CatalogView({
           });
 
     if (isAuthenticated && hasLiveCartItems) {
+      if (checkoutFrameRef.current !== null) {
+        return;
+      }
       checkoutFrameRef.current = window.requestAnimationFrame(() => {
         checkoutFrameRef.current = null;
+        handledCheckoutParamRef.current = true;
         if (onCheckout) {
           onCheckout();
         } else {
@@ -140,6 +144,7 @@ export function CatalogView({
       return;
     }
 
+    handledCheckoutParamRef.current = true;
     router.replace("/", { scroll: false });
   }, [
     cartHydrated,

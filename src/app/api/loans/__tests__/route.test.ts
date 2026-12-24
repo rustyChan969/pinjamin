@@ -356,6 +356,32 @@ describe("POST /api/loans", () => {
     expect(logged).not.toContain(TEST_STUDENT.profile.nim);
   });
 
+  it("still returns 201 with emailWarning: true and emailSkipped: true when sendEmail is skipped", async () => {
+    mockSendEmail.mockResolvedValue({
+      messageId: "dev-skipped",
+      skipped: true,
+    });
+
+    const response = await POST(
+      makeLoanRequest({
+        items: [{ itemId: TEST_ITEM_ID_1, quantity: 1 }],
+        dueDate: "2026-12-26",
+      }),
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(201);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(json).toEqual({
+      loanId: TEST_LOAN_ID,
+      loanCode: "PJM-ABCD",
+      dueDate: "2026-12-26",
+      borrowedAt: "2026-12-24T08:00:00.000Z",
+      emailWarning: true,
+      emailSkipped: true,
+    });
+  });
+
   it("still returns 201 with emailWarning: true when fetching loan_items fails", async () => {
     const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     mockLoanItemsEq.mockResolvedValue({

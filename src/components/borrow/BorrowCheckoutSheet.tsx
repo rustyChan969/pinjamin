@@ -55,6 +55,7 @@ interface BorrowSuccessData {
   dueDate: string;
   borrowedAt: string;
   emailWarning: boolean;
+  emailSkipped: boolean;
 }
 
 interface FieldErrors {
@@ -181,10 +182,6 @@ export function BorrowCheckoutSheet({
     ? getMaxDueDateWib()
     : addDaysToWibDate(initialTodayWib, MAX_BORROW_DAYS);
 
-  const effectiveDueDate = isValidDueDateWib(dueDate)
-    ? dueDate
-    : getDefaultDueDate(todayWib);
-
   const effectiveFullName = fullNameDirty
     ? fullName
     : (studentFullName ?? fullName);
@@ -272,7 +269,9 @@ export function BorrowCheckoutSheet({
       errors.fullName = "Nama lengkap maksimal 120 karakter.";
     }
 
-    if (!isValidDueDateWib(effectiveDueDate)) {
+    if (dueDate.trim().length === 0) {
+      errors.dueDate = "Tanggal pengembalian wajib diisi.";
+    } else if (!isValidDueDateWib(dueDate)) {
       errors.dueDate = `Tanggal pengembalian harus antara hari ini dan maksimal ${MAX_BORROW_DAYS} hari ke depan (WIB).`;
     }
 
@@ -285,12 +284,20 @@ export function BorrowCheckoutSheet({
       return;
     }
 
-    setDueDate(effectiveDueDate);
     setStep("preview");
   };
 
   const handleConfirmBorrow = async () => {
     if (submittingRef.current || cartEntries.length === 0) {
+      return;
+    }
+
+    if (!isValidDueDateWib(dueDate)) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        dueDate: `Tanggal pengembalian harus antara hari ini dan maksimal ${MAX_BORROW_DAYS} hari ke depan (WIB).`,
+      }));
+      setStep("form");
       return;
     }
 
@@ -312,7 +319,7 @@ export function BorrowCheckoutSheet({
         itemId: entry.itemId,
         quantity: entry.quantity,
       })),
-      dueDate: effectiveDueDate,
+      dueDate,
     };
 
     if (trimmedNotes.length > 0) {
@@ -364,10 +371,11 @@ export function BorrowCheckoutSheet({
       const loanId = typeof data.loanId === "string" ? data.loanId : "";
       const loanCode = typeof data.loanCode === "string" ? data.loanCode : "";
       const returnedDueDate =
-        typeof data.dueDate === "string" ? data.dueDate : effectiveDueDate;
+        typeof data.dueDate === "string" ? data.dueDate : dueDate;
       const borrowedAt =
         typeof data.borrowedAt === "string" ? data.borrowedAt : "";
       const emailWarning = data.emailWarning === true;
+      const emailSkipped = data.emailSkipped === true;
 
       setSuccessData({
         loanId,
@@ -375,6 +383,7 @@ export function BorrowCheckoutSheet({
         dueDate: returnedDueDate,
         borrowedAt,
         emailWarning,
+        emailSkipped,
       });
       setReplayKey((current) => current + 1);
       setStep("success");
@@ -444,6 +453,7 @@ export function BorrowCheckoutSheet({
 
         {step === "form" && (
           <form
+            key="form"
             onSubmit={handlePreviewSubmit}
             noValidate
             className="flex min-h-0 flex-1 flex-col"
@@ -698,7 +708,7 @@ export function BorrowCheckoutSheet({
                     required
                     min={todayWib}
                     max={maxDueDateWib}
-                    value={effectiveDueDate}
+                    value={dueDate}
                     onChange={(event) => {
                       setDueDate(event.target.value);
                       if (fieldErrors.dueDate) {
@@ -722,7 +732,7 @@ export function BorrowCheckoutSheet({
                     className="grid grid-cols-2 gap-2 pt-1 sm:grid-cols-4"
                   >
                     {quickDates.map((option) => {
-                      const active = effectiveDueDate === option.value;
+                      const active = dueDate === option.value;
                       return (
                         <button
                           key={option.value}
@@ -833,7 +843,10 @@ export function BorrowCheckoutSheet({
 
         {step === "preview" && (
           <>
-            <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
+            <div
+              key="preview"
+              className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4"
+            >
               {submitError && (
                 <div
                   role="alert"
@@ -931,7 +944,7 @@ export function BorrowCheckoutSheet({
                 <div className="flex items-start justify-between gap-4 py-2.5">
                   <dt className="shrink-0 text-ink-secondary">Batas kembali</dt>
                   <dd className="text-right font-bold tabular-nums text-primary">
-                    {formatWibDate(effectiveDueDate)} (WIB)
+                    {formatWibDate(dueDate)} (WIB)
                   </dd>
                 </div>
                 <div className="flex items-start justify-between gap-4 py-2.5">
@@ -1005,7 +1018,10 @@ export function BorrowCheckoutSheet({
 
         {step === "success" && successData && (
           <>
-            <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-5">
+            <div
+              key="success"
+              className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-5"
+            >
               <div className="flex flex-col items-center gap-2">
                 <BorrowSuccessIllustration key={replayKey} />
                 <button
@@ -1027,7 +1043,22 @@ export function BorrowCheckoutSheet({
                 </p>
               </div>
 
-              {successData.emailWarning ? (
+              {successData.emailSkipped ? (
+                <div
+                  role="status"
+                  className="flex items-start gap-2 rounded-2xl border border-status-warn-text/30 bg-status-warn-bg px-3.5 py-3 text-xs leading-relaxed text-status-warn-text"
+                >
+                  <AlertTriangle
+                    aria-hidden="true"
+                    className="mt-0.5 size-4 shrink-0"
+                  />
+                  <span>
+                    Email konfirmasi tidak dikirim pada mode pengembangan
+                    (layanan email belum diaktifkan). Simpan kode transaksi di
+                    atas sebagai bukti.
+                  </span>
+                </div>
+              ) : successData.emailWarning ? (
                 <div
                   role="status"
                   className="flex items-start gap-2 rounded-2xl border border-status-warn-text/30 bg-status-warn-bg px-3.5 py-3 text-xs leading-relaxed text-status-warn-text"

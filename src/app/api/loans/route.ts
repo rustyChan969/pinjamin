@@ -200,6 +200,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   let emailWarning = false;
+  let emailSkipped = false;
 
   try {
     const { data: loanItemsData, error: loanItemsError } = await supabase
@@ -237,12 +238,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           notes: parsed.data.notes ?? null,
         });
 
-        await sendEmail({
+        const emailResult = await sendEmail({
           to: [{ email: student.email, name: borrowerName }],
           subject: template.subject,
           htmlContent: template.htmlContent,
           textContent: template.textContent,
         });
+        if (emailResult.skipped) {
+          emailWarning = true;
+          emailSkipped = true;
+        }
       }
     }
   } catch (error) {
@@ -259,6 +264,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     dueDate: string;
     borrowedAt: string;
     emailWarning?: boolean;
+    emailSkipped?: boolean;
   } = {
     loanId: rpcData.loan_id,
     loanCode: rpcData.loan_code,
@@ -268,6 +274,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   if (emailWarning) {
     responseBody.emailWarning = true;
+  }
+  if (emailSkipped) {
+    responseBody.emailSkipped = true;
   }
 
   return jsonNoStore(responseBody, 201);
