@@ -166,6 +166,7 @@ export const donateItemSchema = z.object({
     .number()
     .int("Jumlah unit harus berupa bilangan bulat.")
     .min(1, "Jumlah unit minimal 1.")
+    .max(100, "Jumlah unit maksimal 100.")
     .default(1),
   condition: z.enum(ITEM_CONDITIONS, {
     error: "Kondisi barang tidak valid.",

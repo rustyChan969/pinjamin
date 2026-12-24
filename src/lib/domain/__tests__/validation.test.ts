@@ -217,4 +217,36 @@ describe("donateItemSchema", () => {
       expect(result.data.quantity).toBe(1);
     }
   });
+
+  it("accepts quantity 100 and rejects quantity 101 or 0", () => {
+    const validMax = donateItemSchema.safeParse({
+      photoUrl: "https://example.com/photo.webp",
+      name: "Pulpen Biru",
+      category: "Alat Tulis & Kuliah",
+      quantity: 100,
+      condition: "Baru",
+    });
+    expect(validMax.success).toBe(true);
+
+    const overMax = donateItemSchema.safeParse({
+      photoUrl: "https://example.com/photo.webp",
+      name: "Pulpen Biru",
+      category: "Alat Tulis & Kuliah",
+      quantity: 101,
+      condition: "Baru",
+    });
+    expect(overMax.success).toBe(false);
+    if (!overMax.success) {
+      expect(overMax.error.issues[0]?.message).toBe("Jumlah unit maksimal 100.");
+    }
+
+    const zeroQty = donateItemSchema.safeParse({
+      photoUrl: "https://example.com/photo.webp",
+      name: "Pulpen Biru",
+      category: "Alat Tulis & Kuliah",
+      quantity: 0,
+      condition: "Baru",
+    });
+    expect(zeroQty.success).toBe(false);
+  });
 });
