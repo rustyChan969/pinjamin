@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Plus_Jakarta_Sans } from "next/font/google";
 import { CartProvider } from "@/components/layout/CartProvider";
+import { SwRegister } from "@/components/pwa/SwRegister";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
@@ -24,6 +25,20 @@ export const metadata: Metadata = {
     template: "%s | pinjam.in",
   },
   description: "Peminjaman dan donasi barang mahasiswa UMS",
+  appleWebApp: {
+    capable: true,
+    title: "pinjam.in",
+    statusBarStyle: "default",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+  },
 };
 
 export const viewport: Viewport = {
@@ -44,6 +59,7 @@ export default function RootLayout({
           {children}
           <Toaster position="top-center" />
         </CartProvider>
+        <SwRegister />
       </body>
     </html>
   );
