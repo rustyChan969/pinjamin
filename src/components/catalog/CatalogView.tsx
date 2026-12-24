@@ -1,22 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  AlertCircle,
   AlertTriangle,
   LayoutGrid,
   List,
-  Minus,
   PackageOpen,
-  Plus,
   RefreshCw,
-  Trash2,
   X,
 } from "lucide-react";
+import { BorrowCheckoutSheet } from "@/components/borrow/BorrowCheckoutSheet";
 import { FloatingCartBar } from "@/components/catalog/FloatingCartBar";
-import { ItemCard, ItemMedia } from "@/components/catalog/ItemCard";
+import { ItemCard } from "@/components/catalog/ItemCard";
 import { ItemDetailSheet } from "@/components/catalog/ItemDetailSheet";
 import {
   buildStockSnapshotMap,
@@ -27,22 +24,15 @@ import { EmptySearchIllustration } from "@/components/illustrations/EditorialIll
 import { useCart } from "@/components/layout/CartProvider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
-import { MAX_ACTIVE_UNITS } from "@/lib/domain/constants";
 import { cn } from "@/lib/utils";
 import type { Item } from "@/types/database";
 
 export interface CatalogViewProps {
   initialItems: Item[];
   isAuthenticated: boolean;
+  studentEmail?: string | null;
+  studentNim?: string | null;
+  studentFullName?: string | null;
   activeBorrowedUnits: number;
   hasOverdue: boolean;
   catalogError: string | null;
@@ -53,6 +43,9 @@ export interface CatalogViewProps {
 export function CatalogView({
   initialItems,
   isAuthenticated,
+  studentEmail = null,
+  studentNim = null,
+  studentFullName = null,
   activeBorrowedUnits,
   hasOverdue,
   catalogError,
@@ -62,7 +55,9 @@ export function CatalogView({
   const router = useRouter();
   const [isRefreshing, startRefresh] = useTransition();
   const [selectedItem, setSelectedItem] = useState<Item | null>(null);
-  const [summarySheetOpen, setSummarySheetOpen] = useState(false);
+  const [checkoutSheetOpen, setCheckoutSheetOpen] = useState(false);
+  const handledCheckoutParamRef = useRef(false);
+  const checkoutFrameRef = useRef<number | null>(null);
 
   const {
     items: cartItems,
@@ -76,7 +71,6 @@ export function CatalogView({
     cartFeedback,
     addItem,
     decrementItem,
-    removeItem,
     syncStock,
     clearError,
     viewMode,
@@ -103,6 +97,60 @@ export function CatalogView({
     }
     syncStock(buildStockSnapshotMap(initialItems), true);
   }, [cartHydrated, catalogError, initialItems, syncStock]);
+
+  useEffect(() => {
+    return () => {
+      if (checkoutFrameRef.current !== null) {
+        window.cancelAnimationFrame(checkoutFrameRef.current);
+      }
+    };
+  }, []);
+
+  // Resume checkout directly after returning from login with ?checkout=1 once the cart has hydrated.
+  useEffect(() => {
+    if (!cartHydrated || handledCheckoutParamRef.current) {
+      return;
+    }
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("checkout") !== "1") {
+      return;
+    }
+    handledCheckoutParamRef.current = true;
+
+    const hasLiveCartItems =
+      catalogError !== null
+        ? distinctCount > 0
+        : cartEntries.some((entry) => {
+            const liveItem = initialItems.find(
+              (item) => item.id === entry.itemId,
+            );
+            return liveItem !== undefined && liveItem.quantity_available > 0;
+          });
+
+    if (isAuthenticated && hasLiveCartItems) {
+      checkoutFrameRef.current = window.requestAnimationFrame(() => {
+        checkoutFrameRef.current = null;
+        if (onCheckout) {
+          onCheckout();
+        } else {
+          setCheckoutSheetOpen(true);
+        }
+        router.replace("/", { scroll: false });
+      });
+      return;
+    }
+
+    router.replace("/", { scroll: false });
+  }, [
+    cartHydrated,
+    isAuthenticated,
+    distinctCount,
+    cartEntries,
+    catalogError,
+    initialItems,
+    onCheckout,
+    router,
+  ]);
 
   const filteredItems = useMemo(
     () =>
@@ -147,7 +195,7 @@ export function CatalogView({
       onCheckout();
       return;
     }
-    setSummarySheetOpen(true);
+    setCheckoutSheetOpen(true);
   };
 
   const handleDetailOpenChange = (open: boolean) => {
@@ -431,173 +479,15 @@ export function CatalogView({
         onCheckout={handleCheckoutClick}
       />
 
-      {/* Fallback selection summary sheet when parent does not supply a checkout sheet */}
-      <Sheet open={summarySheetOpen} onOpenChange={setSummarySheetOpen}>
-        <SheetContent
-          side="bottom"
-          showCloseButton={false}
-          className="mx-auto max-h-[85dvh] w-full max-w-xl gap-0 overflow-hidden rounded-t-3xl border-t border-border bg-surface p-0 shadow-overlay"
-        >
-          <div
-            aria-hidden="true"
-            className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-border-strong"
-          />
-          <SheetHeader className="flex-row items-start justify-between gap-3 px-5 pb-3 pt-3 text-left">
-            <div>
-              <SheetTitle className="font-heading text-lg font-bold text-ink-primary">
-                Daftar Pinjam Terpilih
-              </SheetTitle>
-              <SheetDescription className="text-xs text-ink-secondary tabular-nums">
-                {totalUnits}/{MAX_ACTIVE_UNITS} unit dipilih ({distinctCount}{" "}
-                jenis barang)
-              </SheetDescription>
-            </div>
-            <SheetClose
-              render={
-                <button
-                  type="button"
-                  aria-label="Tutup ringkasan daftar pinjam"
-                  className="-mr-2 -mt-1 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink-primary"
-                />
-              }
-            >
-              <X aria-hidden="true" className="size-5" />
-            </SheetClose>
-          </SheetHeader>
-
-          <div className="flex-1 space-y-3 overflow-y-auto px-5 pb-4">
-            {!onCheckout && (
-              <p className="rounded-xl border border-border bg-surface-subtle px-3 py-2.5 text-xs leading-relaxed text-ink-secondary">
-                Konfirmasi peminjaman belum tersedia pada ringkasan ini. Pilihan
-                barang kamu tetap tersimpan di perangkat ini.
-              </p>
-            )}
-
-            {lastError && (
-              <div
-                role="alert"
-                className="flex items-start gap-2 rounded-xl border border-status-danger-text/25 bg-status-danger-bg px-3 py-2.5 text-xs font-medium text-status-danger-text"
-              >
-                <AlertCircle
-                  aria-hidden="true"
-                  className="mt-0.5 size-4 shrink-0"
-                />
-                <span>{lastError.message}</span>
-              </div>
-            )}
-
-            {hasOverdue && (
-              <div
-                role="alert"
-                className="flex flex-col gap-2 rounded-xl border border-status-danger-text/30 bg-status-danger-bg p-3 text-xs text-status-danger-text"
-              >
-                <span className="font-semibold">
-                  Peminjaman baru diblokir karena ada barang yang melewati batas
-                  waktu.
-                </span>
-                <Link
-                  href="/kembalikan"
-                  className="inline-flex min-h-[44px] w-fit items-center rounded-lg border border-status-danger-text/35 bg-surface px-3 font-bold text-status-danger-text hover:bg-status-danger-text hover:text-surface"
-                >
-                  Ke halaman Kembalikan
-                </Link>
-              </div>
-            )}
-
-            <ul className="divide-y divide-border rounded-2xl border border-border bg-surface">
-              {cartEntries.map((entry) => {
-                const handleDecrementEntry = () => {
-                  const willEmpty = distinctCount === 1 && entry.quantity <= 1;
-                  decrementItem(entry.itemId);
-                  if (willEmpty) {
-                    setSummarySheetOpen(false);
-                  }
-                };
-                const handleRemoveEntry = () => {
-                  const willEmpty = distinctCount === 1;
-                  removeItem(entry.itemId);
-                  if (willEmpty) {
-                    setSummarySheetOpen(false);
-                  }
-                };
-
-                return (
-                  <li
-                    key={entry.itemId}
-                    className="flex flex-col gap-2.5 p-3 sm:flex-row sm:items-center sm:gap-3"
-                  >
-                    <div className="flex min-w-0 flex-1 items-center gap-3">
-                      <ItemMedia
-                        photoUrl={entry.photoUrl}
-                        alt={entry.name}
-                        sizes="56px"
-                        iconClassName="size-5"
-                        className="size-14 shrink-0 rounded-xl border border-border/60"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="line-clamp-2 font-heading text-sm font-bold text-ink-primary">
-                          {entry.name}
-                        </p>
-                        <p className="truncate text-xs text-ink-secondary tabular-nums">
-                          {entry.category} · sisa {entry.quantityAvailable}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 items-center justify-end gap-1.5 sm:justify-start">
-                      <button
-                        type="button"
-                        onClick={handleDecrementEntry}
-                        aria-label={`Kurangi jumlah ${entry.name}`}
-                        className="inline-flex size-11 items-center justify-center rounded-xl border border-border text-ink-primary hover:bg-surface-subtle"
-                      >
-                        <Minus aria-hidden="true" className="size-4" />
-                      </button>
-                      <span className="min-w-6 text-center text-sm font-bold tabular-nums text-ink-primary">
-                        {entry.quantity}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          addItem({
-                            itemId: entry.itemId,
-                            name: entry.name,
-                            category: entry.category,
-                            photoUrl: entry.photoUrl,
-                            quantityAvailable: entry.quantityAvailable,
-                          })
-                        }
-                        aria-label={`Tambah jumlah ${entry.name}`}
-                        className="inline-flex size-11 items-center justify-center rounded-xl border border-border text-ink-primary hover:bg-surface-subtle"
-                      >
-                        <Plus aria-hidden="true" className="size-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleRemoveEntry}
-                        aria-label={`Hapus ${entry.name} dari daftar pinjam`}
-                        className="inline-flex size-11 items-center justify-center rounded-xl text-ink-secondary hover:bg-status-danger-bg hover:text-status-danger-text"
-                      >
-                        <Trash2 aria-hidden="true" className="size-4" />
-                      </button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-
-          <SheetFooter className="border-t border-border bg-surface px-5 pb-[calc(16px+env(safe-area-inset-bottom))] pt-3">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setSummarySheetOpen(false)}
-              className="min-h-[44px] w-full rounded-xl text-sm font-semibold"
-            >
-              Tutup ringkasan
-            </Button>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
+      <BorrowCheckoutSheet
+        open={checkoutSheetOpen}
+        onOpenChange={setCheckoutSheetOpen}
+        studentEmail={studentEmail}
+        studentNim={studentNim}
+        studentFullName={studentFullName}
+        hasOverdue={hasOverdue}
+        rackLocation={rackLocation}
+      />
     </div>
   );
 }

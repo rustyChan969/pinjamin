@@ -40,6 +40,9 @@ export default async function HomePage() {
   let initialItems: Item[] = [];
   let catalogError: string | null = null;
   let isAuthenticated = false;
+  let studentEmail: string | null = null;
+  let studentNim: string | null = null;
+  let studentFullName: string | null = null;
   let activeLoansCount = 0;
   let activeBorrowedUnits = 0;
   let hasOverdue = false;
@@ -70,6 +73,9 @@ export default async function HomePage() {
         const student = await getCurrentStudent();
         if (student) {
           isAuthenticated = true;
+          studentEmail = student.email;
+          studentNim = student.profile.nim;
+          studentFullName = student.profile.full_name;
 
           const { data: openLoansData, error: loansError } = await supabase
             .from("loans")
@@ -111,6 +117,9 @@ export default async function HomePage() {
       <CatalogView
         initialItems={initialItems}
         isAuthenticated={isAuthenticated}
+        studentEmail={studentEmail}
+        studentNim={studentNim}
+        studentFullName={studentFullName}
         activeBorrowedUnits={activeBorrowedUnits}
         hasOverdue={hasOverdue}
         catalogError={catalogError}
