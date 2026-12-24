@@ -357,7 +357,7 @@ export function ReturnManager({
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [listNotice, setListNotice] = useState<string | null>(null);
 
-  const stepRef = useRef<HTMLDivElement | null>(null);
+  const stepHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const prevStepRef = useRef<ReturnStep>("list");
   const picContact = useMemo(() => getSafePicContact(), []);
 
@@ -379,7 +379,7 @@ export function ReturnManager({
   useEffect(() => {
     if (prevStepRef.current !== step) {
       prevStepRef.current = step;
-      stepRef.current?.scrollIntoView({ behavior: "auto", block: "start" });
+      stepHeadingRef.current?.focus({ preventScroll: true });
       if (typeof window !== "undefined") {
         window.scrollTo({ top: 0, behavior: "auto" });
       }
@@ -697,11 +697,15 @@ export function ReturnManager({
   }
 
   return (
-    <div key={step} ref={stepRef} className="space-y-5">
+    <div key={step} className="space-y-5">
       {step === "list" && (
         <>
           <header className="space-y-1.5">
-            <h1 className="font-heading text-2xl font-bold tracking-tight text-ink-primary sm:text-3xl">
+            <h1
+              ref={stepHeadingRef}
+              tabIndex={-1}
+              className="rounded-md font-heading text-2xl font-bold tracking-tight text-ink-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:text-3xl"
+            >
               Kembalikan Barang
             </h1>
             <p className="text-sm leading-relaxed text-ink-secondary">
@@ -950,7 +954,11 @@ export function ReturnManager({
             </Button>
 
             <header className="space-y-1">
-              <h1 className="font-heading text-2xl font-bold tracking-tight text-ink-primary">
+              <h1
+                ref={stepHeadingRef}
+                tabIndex={-1}
+                className="rounded-md font-heading text-2xl font-bold tracking-tight text-ink-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
                 Pengembalian{" "}
                 <span className="tabular-nums">{activeLoan.loan_code}</span>
               </h1>
@@ -995,10 +1003,7 @@ export function ReturnManager({
                   )}
                 >
                   <div className="flex items-start gap-3">
-                    <label
-                      htmlFor={checkboxId}
-                      className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl hover:bg-surface-subtle"
-                    >
+                    <div className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center">
                       <Checkbox
                         id={checkboxId}
                         checked={draft.selected}
@@ -1009,7 +1014,7 @@ export function ReturnManager({
                           }))
                         }
                       />
-                    </label>
+                    </div>
                     <ItemThumbnail
                       photoUrl={line.item?.photo_url}
                       alt={itemName}
@@ -1265,7 +1270,11 @@ export function ReturnManager({
             </Button>
 
             <header className="space-y-1">
-              <h1 className="font-heading text-2xl font-bold tracking-tight text-ink-primary">
+              <h1
+                ref={stepHeadingRef}
+                tabIndex={-1}
+                className="rounded-md font-heading text-2xl font-bold tracking-tight text-ink-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
                 Konfirmasi Pengembalian
               </h1>
               <p className="text-sm text-ink-secondary">
@@ -1427,7 +1436,11 @@ export function ReturnManager({
             </Button>
           </div>
 
-          <h1 className="mt-2 font-heading text-2xl font-bold text-ink-primary">
+          <h1
+            ref={stepHeadingRef}
+            tabIndex={-1}
+            className="mt-2 rounded-md font-heading text-2xl font-bold text-ink-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
             {successState.hasDamaged
               ? "Pengembalian dicatat dan ditandai karantina"
               : successState.loanStatus === "completed"
@@ -1578,7 +1591,7 @@ export function ReturnManager({
             </div>
           )}
 
-          <DialogFooter className="mt-2 flex flex-col-reverse gap-2 border-0 bg-transparent p-0 sm:flex-row sm:justify-end">
+          <DialogFooter className="mx-0 mb-0 mt-2 flex flex-col-reverse gap-2 border-0 bg-transparent p-0 sm:flex-row sm:justify-end">
             <Button
               type="button"
               variant="outline"
