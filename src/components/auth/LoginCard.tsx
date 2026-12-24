@@ -456,7 +456,6 @@ export function LoginCard({
               type="text"
               inputMode="numeric"
               autoComplete="one-time-code"
-              maxLength={6}
               value={otpCode}
               onChange={(event) => {
                 const digitsOnly = event.target.value
