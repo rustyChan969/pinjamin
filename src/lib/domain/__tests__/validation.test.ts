@@ -202,6 +202,46 @@ describe("donateItemSchema", () => {
         condition: "Baik / Layak Pakai",
       }).success,
     ).toBe(false);
+
+    expect(
+      donateItemSchema.safeParse({
+        photoUrl: "https://example.com/a b.webp",
+        name: "Charger Type-C",
+        category: "Elektronik & Kabel",
+        quantity: 1,
+        condition: "Baik / Layak Pakai",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      donateItemSchema.safeParse({
+        photoUrl: "https://example.com/a\tb.webp",
+        name: "Charger Type-C",
+        category: "Elektronik & Kabel",
+        quantity: 1,
+        condition: "Baik / Layak Pakai",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      donateItemSchema.safeParse({
+        photoUrl: "https://example.com/a\u0000b.webp",
+        name: "Charger Type-C",
+        category: "Elektronik & Kabel",
+        quantity: 1,
+        condition: "Baik / Layak Pakai",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      donateItemSchema.safeParse({
+        photoUrl: `https://example.com/${"a".repeat(2040)}.webp`,
+        name: "Charger Type-C",
+        category: "Elektronik & Kabel",
+        quantity: 1,
+        condition: "Baik / Layak Pakai",
+      }).success,
+    ).toBe(false);
   });
 
   it("accepts valid donation payload and defaults quantity to 1", () => {

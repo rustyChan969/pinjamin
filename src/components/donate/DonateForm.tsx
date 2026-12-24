@@ -192,6 +192,10 @@ export function DonateForm({
     event: React.ChangeEvent<HTMLInputElement>,
   ) {
     const input = event.currentTarget;
+    if (!isRackConfigured) {
+      input.value = "";
+      return;
+    }
     const file = input.files?.[0] ?? null;
     if (!file) {
       return;
@@ -514,7 +518,7 @@ export function DonateForm({
                 onChange={(event) => void handlePhotoSelected(event)}
                 onFocus={() => setIsPhotoFocused(true)}
                 onBlur={() => setIsPhotoFocused(false)}
-                disabled={isUploading}
+                disabled={!isRackConfigured || isUploading}
                 aria-invalid={Boolean(photoError || fieldErrors.photo)}
                 aria-describedby={
                   photoError || fieldErrors.photo
@@ -557,7 +561,8 @@ export function DonateForm({
                           "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-border-strong bg-surface px-4 text-xs font-semibold text-ink-primary transition-colors hover:bg-surface-subtle",
                           isPhotoFocused &&
                             "outline-2 outline-offset-2 outline-primary",
-                          isUploading && "pointer-events-none opacity-60",
+                          (!isRackConfigured || isUploading) &&
+                            "pointer-events-none cursor-not-allowed opacity-60",
                         )}
                       >
                         {isUploading ? (
@@ -588,12 +593,15 @@ export function DonateForm({
                   htmlFor="donate-photo"
                   className={cn(
                     "flex min-h-[168px] flex-col items-center justify-center gap-2.5 rounded-xl border border-dashed px-4 py-6 text-center transition-colors",
-                    photoError || fieldErrors.photo
-                      ? "border-status-danger-text/60 bg-status-danger-bg/40"
-                      : "border-border-strong bg-surface-subtle/60 hover:border-primary hover:bg-blue-soft/60",
+                    !isRackConfigured
+                      ? "pointer-events-none cursor-not-allowed border-border bg-surface-subtle opacity-60"
+                      : photoError || fieldErrors.photo
+                        ? "border-status-danger-text/60 bg-status-danger-bg/40"
+                        : "border-border-strong bg-surface-subtle/60 hover:border-primary hover:bg-blue-soft/60",
                     isPhotoFocused &&
                       "outline-2 outline-offset-2 outline-primary",
-                    isUploading && "pointer-events-none opacity-75",
+                    isUploading &&
+                      "pointer-events-none cursor-not-allowed opacity-75",
                   )}
                 >
                   <span className="flex size-11 items-center justify-center rounded-xl bg-blue-soft text-primary">
@@ -612,7 +620,9 @@ export function DonateForm({
                       : "Ambil atau pilih foto barang"}
                   </span>
                   <span className="text-xs text-ink-secondary">
-                    Ketuk di sini untuk membuka kamera atau galeri
+                    {isRackConfigured
+                      ? "Ketuk di sini untuk membuka kamera atau galeri"
+                      : "Unggah foto dinonaktifkan sampai lokasi rak dikonfigurasi"}
                   </span>
                 </label>
               )}

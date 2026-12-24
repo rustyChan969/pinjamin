@@ -10,7 +10,17 @@ import { isValidCalendarDate } from "./dates";
 const ESCAPED_UMS_DOMAIN = UMS_EMAIL_DOMAIN.replaceAll(".", "\\.");
 const UMS_STUDENT_EMAIL_REGEX = new RegExp(`^[a-z0-9._%+-]+@${ESCAPED_UMS_DOMAIN}$`);
 
+const MAX_HTTP_URL_LENGTH = 2048;
+const STRICT_HTTP_URL_REGEX =
+  /^https?:\/\/[^/?#\s\u0000-\u001f\u007f]+([/?#][^\s\u0000-\u001f\u007f]*)?$/i;
+
 function isHttpUrl(value: string): boolean {
+  if (
+    value.length > MAX_HTTP_URL_LENGTH ||
+    !STRICT_HTTP_URL_REGEX.test(value)
+  ) {
+    return false;
+  }
   try {
     const parsed = new URL(value);
     return parsed.protocol === "https:" || parsed.protocol === "http:";

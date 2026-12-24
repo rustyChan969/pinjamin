@@ -158,6 +158,21 @@ describe("POST /api/donations", () => {
     );
     expect(ftpPhotoRes.status).toBe(422);
 
+    const spacePhotoRes = await POST(
+      makeDonationRequest(validPayload({ photoUrl: "https://example.com/a b.webp" })),
+    );
+    expect(spacePhotoRes.status).toBe(422);
+
+    const ctrlCharPhotoRes = await POST(
+      makeDonationRequest(validPayload({ photoUrl: "https://example.com/a\nb.webp" })),
+    );
+    expect(ctrlCharPhotoRes.status).toBe(422);
+
+    const nullBytePhotoRes = await POST(
+      makeDonationRequest(validPayload({ photoUrl: "https://example.com/a\u0000b.webp" })),
+    );
+    expect(nullBytePhotoRes.status).toBe(422);
+
     const hugePhotoRes = await POST(
       makeDonationRequest(
         validPayload({
