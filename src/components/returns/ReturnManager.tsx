@@ -180,7 +180,6 @@ export function ReturnManager({
     null,
   );
 
-  const [snapshotNowMs] = useState<number>(() => initialNowMs ?? Date.now());
   const [cancelTarget, setCancelTarget] = useState<OpenLoanWithItems | null>(
     null,
   );
@@ -632,7 +631,7 @@ export function ReturnManager({
                     loan={loan}
                     todayWib={todayWib}
                     rackLocation={rackLocation}
-                    initialNowMs={snapshotNowMs}
+                    initialNowMs={initialNowMs}
                     onStartReturn={startReturnFlow}
                     onRequestCancel={(target) => {
                       setCancelError(null);

@@ -63,7 +63,7 @@ export interface ReturnLoanCardProps {
   loan: OpenLoanWithItems;
   todayWib: string;
   rackLocation: string | null;
-  initialNowMs: number;
+  initialNowMs?: number;
   onStartReturn: (loan: OpenLoanWithItems) => void;
   onRequestCancel: (loan: OpenLoanWithItems) => void;
 }
@@ -179,7 +179,7 @@ export function ReturnLoanCard({
         {canShowCancelTimer && (
           <CancelCountdownButton
             borrowedAt={loan.borrowed_at}
-            initialNowMs={initialNowMs}
+            initialNowMs={initialNowMs ?? Date.parse(loan.borrowed_at)}
             onCancelClick={() => onRequestCancel(loan)}
           />
         )}

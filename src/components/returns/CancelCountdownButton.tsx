@@ -3,28 +3,11 @@
 import { useEffect, useState } from "react";
 import { ClockIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { CANCEL_WINDOW_MINUTES } from "@/lib/domain/constants";
-import { isWithinCancelWindow } from "@/lib/domain/dates";
-
-const CANCEL_WINDOW_MS = CANCEL_WINDOW_MINUTES * 60_000;
-
-export function getCancelRemainingMs(
-  borrowedAtIso: string,
-  nowMs: number,
-): number {
-  const borrowedMs = Date.parse(borrowedAtIso);
-  if (Number.isNaN(borrowedMs)) {
-    return 0;
-  }
-  return borrowedMs + CANCEL_WINDOW_MS - nowMs;
-}
-
-function formatCountdown(remainingMs: number): string {
-  const totalSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
-}
+import {
+  clientServerClock,
+  computeCancelCountdown,
+  formatCancelCountdown,
+} from "@/lib/domain/cancel-countdown";
 
 export interface CancelCountdownButtonProps {
   borrowedAt: string;
@@ -37,22 +20,62 @@ export function CancelCountdownButton({
   initialNowMs,
   onCancelClick,
 }: CancelCountdownButtonProps) {
-  const [nowMs, setNowMs] = useState(initialNowMs);
-  const remainingMs = getCancelRemainingMs(borrowedAt, nowMs);
-  const eligible =
-    isWithinCancelWindow(borrowedAt, new Date(nowMs)) && remainingMs > 0;
+  const [countdown, setCountdown] = useState(() => {
+    const startNowMs = clientServerClock.getNowMs(initialNowMs);
+    return computeCancelCountdown(borrowedAt, startNowMs);
+  });
 
   useEffect(() => {
-    if (!eligible) {
-      return;
-    }
-    const timerId = window.setInterval(() => {
-      setNowMs(Date.now());
-    }, 1000);
-    return () => window.clearInterval(timerId);
-  }, [eligible]);
+    clientServerClock.sync(initialNowMs, Date.now());
 
-  if (!eligible) {
+    let intervalId: number | null = null;
+
+    const tick = () => {
+      const currentServerNowMs = clientServerClock.getNowMs(
+        initialNowMs,
+        Date.now(),
+      );
+      setCountdown((prev) => {
+        const next = computeCancelCountdown(
+          borrowedAt,
+          currentServerNowMs,
+          prev.eligible ? prev.displayRemainingMs : undefined,
+        );
+        if (!next.eligible && intervalId !== null) {
+          window.clearInterval(intervalId);
+          intervalId = null;
+        }
+        if (
+          prev.eligible === next.eligible &&
+          Math.ceil(prev.displayRemainingMs / 1000) ===
+            Math.ceil(next.displayRemainingMs / 1000)
+        ) {
+          return prev;
+        }
+        return next;
+      });
+    };
+
+    const syncTimer = window.setTimeout(tick, 0);
+    intervalId = window.setInterval(tick, 1000);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        tick();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      window.clearTimeout(syncTimer);
+      if (intervalId !== null) {
+        window.clearInterval(intervalId);
+      }
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [borrowedAt, initialNowMs]);
+
+  if (!countdown.eligible) {
     return null;
   }
 
@@ -65,7 +88,7 @@ export function CancelCountdownButton({
     >
       <ClockIcon className="size-4" />
       <span className="tabular-nums">
-        Batalkan ({formatCountdown(remainingMs)})
+        Batalkan ({formatCancelCountdown(countdown.displayRemainingMs)})
       </span>
     </Button>
   );
