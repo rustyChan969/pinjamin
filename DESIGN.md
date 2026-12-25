@@ -31,7 +31,7 @@ Dibatasi pada **1 warna utama (Royal Blue UMS)**, **1 aksen lembut (Sky/Ice Blue
   --surface-subtle: #f1f5f9;   /* Search pill, baris pilihan idle, input read-only */
   --surface-warm: #fdfbf7;     /* Latar ilustrasi editorial, empty state, fallback foto */
   --border: #e2e8f0;           /* Hairline 1px pemisah struktur */
-  --border-strong: #cbd5e1;    /* Border input, tombol outline, & kontrol idle */
+  --border-strong: #7c8ba1;    /* Border input, tombol outline, & kontrol idle (3.46:1 di atas putih, >= 3:1 WCAG 1.4.11) */
 
   /* Teks (Seluruh pasangan lulus WCAG AA >= 4.5:1) */
   --ink-primary: #0f172a;      /* >15:1 di atas putih */
@@ -89,9 +89,9 @@ Seluruh ~28 ikon aplikasi dibangun sebagai sistem ikon internal di `src/componen
 ## 5. Layout, Blueprint & Variasi Ritme Antar Layar
 
 ### 5.1 Sticky Top Navigation (`62px`) & Filter/Sort Overlay
-- **Mobile:** Wordmark `pinjam.in` di kiri + Search pill terintegrasi di kanan dengan tombol Filter/Urutkan bulat di dalamnya.
-- **Desktop (`>= 1024px`):** Wordmark + 4 link navigasi dengan indikator aktif `layoutId` di kiri, Search pill di kanan pada `/`, atau pintasan cepat kontekstual (`+ Donasi`) pada halaman non-katalog agar header desktop tidak timpang.
-- **Overlay Filter & Urutkan:** Panel meluncur di atas katalog tanpa *layout shift* untuk menyaring ketersediaan (`Semua` / `Tersedia saja`) dan urutan (`Terbaru`, `Stok terbanyak`, `Nama A-Z`), menggunakan pola baris pilihan lembut (terinspirasi referensi #11).
+- **Mobile:** Logo `pinjam.in` (`p.`) di kiri + Search pill terintegrasi di tengah (pada `/`) + tombol ikon **Riwayat** (`/riwayat`) di kanan.
+- **Desktop (`>= 1024px`):** Logo `pinjam.in` + 4 link navigasi dengan indikator aktif `layoutId` di kiri, Search pill (pada `/`) atau pintasan kontekstual (`+ Donasi Barang` / `Lihat Katalog`) + tombol ikon **Riwayat** di kanan.
+- **Overlay Filter & Urutkan:** Panel meluncur di atas katalog tanpa *layout shift* dengan *focus trap* keyboard penuh untuk menyaring ketersediaan (`Semua` / `Tersedia saja`) dan urutan (`Terbaru`, `Stok terbanyak`, `Nama A-Z`).
 
 ### 5.2 Halaman Katalog (`/`)
 ```
@@ -131,10 +131,9 @@ Seluruh ~28 ikon aplikasi dibangun sebagai sistem ikon internal di `src/componen
 - Pilihan kondisi pengembalian (`Baik` vs `Ada kendala`) memakai gaya *selectable option cards* lembut (tint semantik + indikator terpilih).
 - Layar Sukses (di Pinjam, Kembalikan, & Donasi) mengadopsi hierarki fokus tinggi (referensi #12): ilustrasi editorial organik di atas (bisa diketuk langsung untuk memutar ulang, tanpa tombol `"Putar ulang"`), blok **Kode Transaksi** besar yang bisa disalin **1-tap** dengan feedback centang + toast, lalu lokasi rak & tombol aksi bertumpuk rapi.
 
-### 5.6 Halaman Akun (`/akun`) (Opsi 3A)
-- **Atas (Focal Point):** Satu **Campus Pass Card** berwarna Royal Blue (`#1D4ED8`) dengan pola geometris garis tipis halus, menampilkan inisial, nama lengkap, email aktif, NIM (jika ada), tombol keluar, serta **bar kuota aktif `X / 3 unit`** terintegrasi di bagian bawah kartu.
-- **Tengah (Riwayat bergaya Revolut #15):** Riwayat Pinjaman Selesai & Riwayat Donasi duduk dalam satu permukaan putih bersih per bagian dengan ikon bundar lembut + indikator status kecil di kiri, tanpa kotak berlapis di tiap item.
-- **Bawah:** Pengaturan nama profil ringkas & kartu Bantuan/Lokasi Rak.
+### 5.6 Halaman Akun (`/akun`) & Halaman Riwayat (`/riwayat`)
+- **Halaman Akun (`/akun`):** Ringkas dan bersih tanpa daftar riwayat panjang. Berisi **Identity Pass Card** Royal Blue (`#1D4ED8`) dengan inisial, nama (klik langsung ke input jika belum diisi), email, NIM (jika ada), tombol keluar, serta bar kuota aktif `X / 3 unit`; diikuti **Data Profil** dan **Bantuan & Lokasi Rak**.
+- **Halaman Riwayat (`/riwayat`):** Diakses dari ikon Riwayat di sisi kanan header. Menampilkan tab filter `Semua` / `Pinjaman` / `Donasi` dengan daftar riwayat bergaya Revolut bersih per seksi.
 
 ---
 

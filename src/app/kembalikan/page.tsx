@@ -57,7 +57,7 @@ interface RawOpenLoanRow {
 
 function mapLoansQueryError(code: string | undefined): string {
   if (code === "PGRST205" || code === "42P01") {
-    return "Tabel transaksi pinjaman belum tersedia di basis data. Terapkan migrasi Supabase terlebih dahulu lalu muat ulang halaman ini.";
+    return "Daftar pinjaman aktif belum dapat ditampilkan saat ini. Coba muat ulang beberapa saat lagi atau hubungi pengelola.";
   }
   return "Tidak dapat mengambil daftar pinjaman aktif saat ini. Silakan coba muat ulang beberapa saat lagi.";
 }

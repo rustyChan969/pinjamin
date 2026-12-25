@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Donasi",
   description:
-    "Donasikan barang layak pakai untuk dipinjam bersama mahasiswa UMS di pinjam.in.",
+    "Donasikan barang layak pakai untuk dipinjam bersama di pinjam.in.",
 };
 
 export default async function DonatePage() {

@@ -329,8 +329,8 @@ describe("email templates", () => {
     });
 
     assertCleanIndonesianCopy(email);
-    expect(email.htmlContent).toContain("Lokasi rak belum dikonfigurasi");
-    expect(email.textContent).toContain("Lokasi rak belum dikonfigurasi");
+    expect(email.htmlContent).toContain("Lokasi rak belum ditetapkan");
+    expect(email.textContent).toContain("Lokasi rak belum ditetapkan");
     expect(email.htmlContent).not.toContain("Env Rack Should Not Override Null");
     expect(email.htmlContent).not.toContain("https://env.example.test");
   });

@@ -10,6 +10,15 @@ export default function DonateLoading() {
     >
       <p className="sr-only">Memuat halaman donasi...</p>
 
+      {/* Skeleton StepProgress */}
+      <div className="flex items-center justify-between gap-3">
+        <Skeleton className="h-6 w-20 rounded-full" />
+        <Skeleton className="h-0.5 flex-1 rounded-full" />
+        <Skeleton className="h-6 w-20 rounded-full" />
+        <Skeleton className="h-0.5 flex-1 rounded-full" />
+        <Skeleton className="h-6 w-20 rounded-full" />
+      </div>
+
       <div className="space-y-2">
         <Skeleton className="h-8 w-44 rounded-lg" />
         <Skeleton className="h-4 w-80 max-w-full rounded-md" />

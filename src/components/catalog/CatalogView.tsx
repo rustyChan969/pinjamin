@@ -12,6 +12,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { m } from "motion/react";
+import { CartPreviewSheet } from "@/components/catalog/CartPreviewSheet";
 import { FloatingCartBar } from "@/components/catalog/FloatingCartBar";
 import { ItemCard } from "@/components/catalog/ItemCard";
 import { ItemDetailSheet } from "@/components/catalog/ItemDetailSheet";
@@ -109,6 +110,7 @@ export function CatalogView({
   const router = useRouter();
   const [isRefreshing, startRefresh] = useTransition();
   const [selectedItem, setSelectedItem] = useState<Item | null>(null);
+  const [cartPreviewOpen, setCartPreviewOpen] = useState(false);
   const [checkoutSheetOpen, setCheckoutSheetOpen] = useState(false);
   const handledCheckoutParamRef = useRef(false);
   const checkoutFrameRef = useRef<number | null>(null);
@@ -568,8 +570,18 @@ export function CatalogView({
         lastError={lastError}
         cartFeedback={cartFeedback}
         onClearError={clearError}
+        onOpenPreview={() => setCartPreviewOpen(true)}
         onCheckout={handleCheckoutClick}
       />
+
+      {cartPreviewOpen && (
+        <CartPreviewSheet
+          open={cartPreviewOpen}
+          onOpenChange={setCartPreviewOpen}
+          isAuthenticated={isAuthenticated}
+          onProceedCheckout={handleCheckoutClick}
+        />
+      )}
 
       {checkoutSheetOpen && (
         <BorrowCheckoutSheet

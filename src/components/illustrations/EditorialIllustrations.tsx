@@ -592,7 +592,7 @@ export function EmptyCatalogIllustration({ className }: IllustrationProps) {
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       role="img"
-      aria-label="Ilustrasi rak kampus kosong menunggu donasi barang"
+      aria-label="Ilustrasi rak kosong menunggu donasi barang"
       className={cn("h-auto w-full max-w-[208px]", className)}
     >
       <rect

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { m } from "motion/react";
@@ -9,6 +10,7 @@ import {
   CheckCircleIcon,
   CloseIcon,
   FilterSlidersIcon,
+  HistoryIcon,
   PlusIcon,
   SearchIcon,
   SortIcon,
@@ -52,12 +54,16 @@ const SORT_OPTIONS: ReadonlyArray<{
   },
 ];
 
+const FOCUSABLE_SELECTOR =
+  'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+
 export function TopNav({
   activeLoansCount: propLoansCount,
   hasOverdue: propHasOverdue,
 }: TopNavProps) {
   const pathname = usePathname();
   const isCatalogRoute = pathname === "/";
+  const isHistoryRoute = pathname.startsWith("/riwayat");
   const navBadge = useNavBadge();
   const activeLoansCount = propLoansCount ?? navBadge.activeLoansCount;
   const hasOverdue = propHasOverdue ?? navBadge.hasOverdue;
@@ -74,12 +80,16 @@ export function TopNav({
 
   const [rawFilterOpen, setRawFilterOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement>(null);
+  const filterPanelRef = useRef<HTMLDivElement>(null);
+  const filterCloseButtonRef = useRef<HTMLButtonElement>(null);
   const isFilterOpen = rawFilterOpen && isCatalogRoute;
 
   const closeFilter = useCallback((returnFocus = false) => {
     setRawFilterOpen(false);
     if (returnFocus) {
-      filterButtonRef.current?.focus();
+      window.requestAnimationFrame(() => {
+        filterButtonRef.current?.focus();
+      });
     }
   }, []);
 
@@ -88,29 +98,75 @@ export function TopNav({
       return;
     }
 
+    const focusTimer = window.requestAnimationFrame(() => {
+      filterCloseButtonRef.current?.focus();
+    });
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
         closeFilter(true);
+        return;
+      }
+
+      if (event.key === "Tab" && filterPanelRef.current) {
+        const focusables = Array.from(
+          filterPanelRef.current.querySelectorAll<HTMLElement>(
+            FOCUSABLE_SELECTOR,
+          ),
+        );
+        if (focusables.length === 0) {
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement;
+
+        if (event.shiftKey) {
+          if (
+            active === first ||
+            !filterPanelRef.current.contains(active)
+          ) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else if (
+          active === last ||
+          !filterPanelRef.current.contains(active)
+        ) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      window.cancelAnimationFrame(focusTimer);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
   }, [isFilterOpen, closeFilter]);
 
   const badgeLabel = activeLoansCount > 9 ? "9+" : String(activeLoansCount);
 
   return (
     <header className="sticky top-0 z-40 h-[62px] w-full border-b border-border bg-surface/95 backdrop-blur-sm">
-      <div className="mx-auto flex h-full w-full max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
-        <div className="flex shrink-0 items-center gap-6">
+      <div className="mx-auto flex h-full w-full max-w-5xl items-center justify-between gap-2.5 px-4 sm:gap-3 sm:px-6">
+        <div className="flex shrink-0 items-center gap-5">
           <Link
             href="/"
+            aria-label="Beranda pinjam.in"
             onClick={() => closeFilter(false)}
-            className="-ml-1 inline-flex min-h-[44px] items-center rounded-lg px-1 font-heading text-xl font-extrabold tracking-[-0.03em] whitespace-nowrap text-ink-primary transition-opacity hover:opacity-85"
+            className="-ml-1 inline-flex size-11 shrink-0 items-center justify-center rounded-xl transition-opacity hover:opacity-90"
           >
-            pinjam<span className="text-primary">.in</span>
+            <Image
+              src="/icons/icon-192.png"
+              alt="pinjam.in"
+              width={36}
+              height={36}
+              priority
+              className="size-9 rounded-xl"
+            />
           </Link>
 
           <nav
@@ -173,77 +229,95 @@ export function TopNav({
           </nav>
         </div>
 
-        {isCatalogRoute ? (
-          <div className="relative flex h-11 min-w-0 flex-1 items-center rounded-full border border-border-strong bg-surface-subtle pl-3 transition-colors focus-within:border-primary focus-within:bg-surface focus-within:ring-2 focus-within:ring-primary/20 lg:w-84 lg:flex-initial">
-            <SearchIcon className="size-4 shrink-0 text-ink-secondary" />
-            <label htmlFor="catalog-search-input" className="sr-only">
-              Cari barang di katalog
-            </label>
-            <input
-              id="catalog-search-input"
-              type="search"
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Cari barang..."
-              autoComplete="off"
-              className="h-full w-full min-w-0 bg-transparent px-2 text-base text-ink-primary placeholder:text-ink-muted focus:outline-none md:text-sm [&::-webkit-search-cancel-button]:hidden"
-            />
-            {searchQuery.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                aria-label="Hapus pencarian"
-                className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-border/60 hover:text-ink-primary"
-              >
-                <CloseIcon className="size-4" />
-              </button>
-            )}
-            <button
-              ref={filterButtonRef}
-              type="button"
-              onClick={() => setRawFilterOpen((prev) => !prev)}
-              aria-label="Buka filter ketersediaan dan urutan"
-              aria-expanded={isFilterOpen}
-              aria-controls="catalog-filter-dropdown"
-              className={cn(
-                "relative inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors",
-                isFilterOpen || hasOverlayFilters
-                  ? "text-primary hover:bg-blue-soft"
-                  : "text-ink-primary hover:bg-blue-soft hover:text-primary",
-              )}
-            >
-              <FilterSlidersIcon
-                active={isFilterOpen || hasOverlayFilters}
-                className="size-4"
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-2 lg:flex-initial">
+          {isCatalogRoute ? (
+            <div className="relative flex h-11 min-w-0 flex-1 items-center rounded-full border border-border-strong bg-surface-subtle pl-3 transition-colors focus-within:border-primary focus-within:bg-surface focus-within:ring-2 focus-within:ring-primary/20 lg:w-84 lg:flex-initial">
+              <SearchIcon className="size-4 shrink-0 text-ink-secondary" />
+              <label htmlFor="catalog-search-input" className="sr-only">
+                Cari barang di katalog
+              </label>
+              <input
+                id="catalog-search-input"
+                type="search"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Cari barang..."
+                autoComplete="off"
+                className="h-full w-full min-w-0 bg-transparent px-2 text-base text-ink-primary placeholder:text-ink-muted focus:outline-none md:text-sm [&::-webkit-search-cancel-button]:hidden"
               />
-              {hasOverlayFilters && (
-                <span
-                  aria-hidden="true"
-                  className="absolute right-2.5 top-2.5 size-2 rounded-full bg-primary ring-2 ring-surface-subtle"
-                />
+              {searchQuery.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  aria-label="Hapus pencarian"
+                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-border/60 hover:text-ink-primary"
+                >
+                  <CloseIcon className="size-4" />
+                </button>
               )}
-            </button>
-          </div>
-        ) : (
-          <div className="hidden items-center lg:flex">
-            {pathname.startsWith("/donasi") ? (
-              <Link
-                href="/"
-                className="inline-flex min-h-[44px] items-center rounded-xl border border-border-strong bg-surface px-3.5 text-sm font-semibold text-ink-primary transition-colors hover:bg-surface-subtle"
+              <button
+                ref={filterButtonRef}
+                type="button"
+                onClick={() => setRawFilterOpen((prev) => !prev)}
+                aria-label="Buka filter ketersediaan dan urutan"
+                aria-expanded={isFilterOpen}
+                aria-controls="catalog-filter-dropdown"
+                className={cn(
+                  "relative inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors",
+                  isFilterOpen || hasOverlayFilters
+                    ? "text-primary hover:bg-blue-soft"
+                    : "text-ink-primary hover:bg-blue-soft hover:text-primary",
+                )}
               >
-                Lihat Katalog
-              </Link>
-            ) : (
-              <Link
-                href="/donasi"
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border-strong bg-surface px-3.5 text-sm font-semibold text-ink-primary transition-colors hover:border-primary hover:bg-blue-soft hover:text-primary"
-              >
-                <PlusIcon className="size-4" />
-                <span>Donasi Barang</span>
-              </Link>
+                <FilterSlidersIcon
+                  active={isFilterOpen || hasOverlayFilters}
+                  className="size-4"
+                />
+                {hasOverlayFilters && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute right-2.5 top-2.5 size-2 rounded-full bg-primary ring-2 ring-surface-subtle"
+                  />
+                )}
+              </button>
+            </div>
+          ) : (
+            <div className="hidden items-center lg:flex">
+              {pathname.startsWith("/donasi") ? (
+                <Link
+                  href="/"
+                  className="inline-flex min-h-[44px] items-center rounded-xl border border-border-strong bg-surface px-3.5 text-sm font-semibold text-ink-primary transition-colors hover:bg-surface-subtle"
+                >
+                  Lihat Katalog
+                </Link>
+              ) : (
+                <Link
+                  href="/donasi"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border-strong bg-surface px-3.5 text-sm font-semibold text-ink-primary transition-colors hover:border-primary hover:bg-blue-soft hover:text-primary"
+                >
+                  <PlusIcon className="size-4" />
+                  <span>Donasi Barang</span>
+                </Link>
+              )}
+            </div>
+          )}
+
+          <Link
+            href="/riwayat"
+            onClick={() => closeFilter(false)}
+            aria-label="Riwayat transaksi"
+            aria-current={isHistoryRoute ? "page" : undefined}
+            title="Riwayat"
+            className={cn(
+              "inline-flex size-11 shrink-0 items-center justify-center rounded-full border transition-colors",
+              isHistoryRoute
+                ? "border-blue-soft-border bg-blue-soft text-primary"
+                : "border-border-strong bg-surface text-ink-primary hover:border-primary hover:bg-blue-soft hover:text-primary",
             )}
-          </div>
-        )}
+          >
+            <HistoryIcon active={isHistoryRoute} className="size-5" />
+          </Link>
+        </div>
       </div>
 
       {isCatalogRoute && (
@@ -255,9 +329,10 @@ export function TopNav({
             className="filter-backdrop fixed inset-x-0 bottom-0 top-[62px] z-40 bg-backdrop-scrim"
           />
           <div
+            ref={filterPanelRef}
             id="catalog-filter-dropdown"
             role="dialog"
-            aria-modal="false"
+            aria-modal={isFilterOpen ? "true" : undefined}
             aria-label="Filter ketersediaan dan urutan katalog"
             aria-hidden={!isFilterOpen}
             inert={!isFilterOpen}
@@ -273,6 +348,7 @@ export function TopNav({
                   </h2>
                 </div>
                 <button
+                  ref={filterCloseButtonRef}
                   type="button"
                   onClick={() => closeFilter(true)}
                   aria-label="Tutup panel filter"

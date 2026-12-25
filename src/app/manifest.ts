@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "pinjam.in",
     short_name: "pinjam.in",
-    description: "Peminjaman dan donasi barang mahasiswa UMS",
+    description: "Peminjaman dan donasi barang self-service",
     start_url: "/",
     display: "standalone",
     orientation: "portrait-primary",

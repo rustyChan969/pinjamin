@@ -138,22 +138,21 @@ export function ReturnIcon({
         </>
       ) : (
         <>
-          <rect
-            x="3.5"
-            y="4.2"
-            width="17"
-            height="15.6"
-            rx="3"
+          <path
+            d="M5.5 11.2V17C5.5 18.6 6.8 19.8 8.4 19.8H16.6C18.2 19.8 19.5 18.6 19.5 17V7.4C19.5 5.8 18.2 4.5 16.6 4.5H10.5"
             stroke="currentColor"
             strokeWidth={strokeWidth}
+            strokeLinecap="round"
+            strokeLinejoin="round"
           />
           <path
-            d="M3.5 9.4H20.5"
+            d="M14.5 15.2V12.8C14.5 10.6 12.7 8.8 10.5 8.8H4.5"
             stroke="currentColor"
             strokeWidth={strokeWidth}
+            strokeLinecap="round"
           />
           <path
-            d="M9 14.7L11 16.7L15.3 12.4"
+            d="M7.5 5.8L4.5 8.8L7.5 11.8"
             stroke="currentColor"
             strokeWidth={strokeWidth}
             strokeLinecap="round"
@@ -267,6 +266,41 @@ export function AccountIcon({
   );
 }
 
+export function HistoryIcon({
+  active = false,
+  strokeWidth = 1.9,
+  className,
+  ...props
+}: PinjamIconProps) {
+  return (
+    <svg {...iconSvgProps(className, props)}>
+      <path
+        d="M4.5 12A7.8 7.8 0 1 0 6.8 6.5L4.5 8.8"
+        fill={active ? "currentColor" : "none"}
+        fillOpacity={active ? 0.16 : 0}
+        stroke="currentColor"
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M4.5 4.8V8.8H8.5"
+        stroke="currentColor"
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M12.3 8.2V12.4L15.3 14.1"
+        stroke="currentColor"
+        strokeWidth={active ? 2.1 : strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 /* ==========================================================================
    2. CATEGORY ICONS (1-Tap Catalog Strip, Idle Outline vs Active Duotone)
    ========================================================================== */
@@ -280,32 +314,38 @@ export function AllItemsIcon({
   return (
     <svg {...iconSvgProps(className, props)}>
       <rect
-        x="3.5"
-        y="4"
-        width="17"
-        height="16"
-        rx="2.8"
+        x="4"
+        y="4.2"
+        width="16"
+        height="4.6"
+        rx="1.8"
         fill={active ? "currentColor" : "none"}
-        fillOpacity={active ? 0.14 : 0}
+        fillOpacity={active ? 0.2 : 0}
+        stroke="currentColor"
+        strokeWidth={strokeWidth}
+      />
+      <rect
+        x="4"
+        y="10.8"
+        width="16"
+        height="4.6"
+        rx="1.8"
+        fill={active ? "currentColor" : "none"}
+        fillOpacity={active ? 0.12 : 0}
         stroke="currentColor"
         strokeWidth={strokeWidth}
       />
       <path
-        d="M3.5 12H20.5M12 4V20"
+        d="M5.5 19.6H18.5"
         stroke="currentColor"
         strokeWidth={strokeWidth}
+        strokeLinecap="round"
       />
-      <circle
-        cx="7.75"
-        cy="8"
-        r="1.15"
-        fill="currentColor"
-      />
-      <circle
-        cx="16.25"
-        cy="16"
-        r="1.15"
-        fill="currentColor"
+      <path
+        d="M8.5 15.4V19.6M15.5 15.4V19.6"
+        stroke="currentColor"
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
       />
     </svg>
   );
@@ -470,31 +510,34 @@ export function FilterSlidersIcon({
         strokeLinecap="round"
       />
       <circle
-        cx={active ? 15 : 9}
+        cx="9"
         cy="7"
         r="2.2"
         fill="var(--surface)"
         stroke="currentColor"
         strokeWidth={strokeWidth}
-        className="transition-all duration-300 ease-out"
+        style={{ transform: active ? "translateX(6px)" : "translateX(0px)" }}
+        className="transition-transform duration-300 ease-out"
       />
       <circle
-        cx={active ? 9 : 15}
+        cx="15"
         cy="12"
         r="2.2"
         fill="var(--surface)"
         stroke="currentColor"
         strokeWidth={strokeWidth}
-        className="transition-all duration-300 ease-out"
+        style={{ transform: active ? "translateX(-6px)" : "translateX(0px)" }}
+        className="transition-transform duration-300 ease-out"
       />
       <circle
-        cx={active ? 14 : 10}
+        cx="10"
         cy="17"
         r="2.2"
         fill="var(--surface)"
         stroke="currentColor"
         strokeWidth={strokeWidth}
-        className="transition-all duration-300 ease-out"
+        style={{ transform: active ? "translateX(4px)" : "translateX(0px)" }}
+        className="transition-transform duration-300 ease-out"
       />
     </svg>
   );

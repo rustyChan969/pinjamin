@@ -2,7 +2,7 @@
 
 import { memo, useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { m } from "motion/react";
+import { m, useAnimate } from "motion/react";
 import {
   isSafeHttpImageUrl,
   isSupabaseStorageImageUrl,
@@ -41,10 +41,7 @@ export function ItemMedia({
 
   return (
     <div
-      className={cn(
-        "relative overflow-hidden bg-surface-warm",
-        className,
-      )}
+      className={cn("relative overflow-hidden bg-surface-warm", className)}
     >
       {canRenderImage ? (
         <Image
@@ -94,10 +91,10 @@ export function StockTag({
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold leading-5 whitespace-nowrap tabular-nums backdrop-blur-[2px]",
+        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold leading-5 whitespace-nowrap tabular-nums",
         available
-          ? "border-status-ok-text/20 bg-status-ok-bg/95 text-status-ok-text"
-          : "border-border-strong bg-surface/95 text-ink-secondary",
+          ? "border-status-ok-text/25 bg-status-ok-bg text-status-ok-text"
+          : "border-border-strong bg-surface text-ink-secondary",
         className,
       )}
     >
@@ -131,12 +128,13 @@ export const ItemCard = memo(function ItemCard({
   onAdd,
   onDecrement,
 }: ItemCardProps) {
-  const cardRef = useRef<HTMLElement>(null);
+  const [cardScope, animateCard] = useAnimate<HTMLElement>();
   const lastSeqRef = useRef(0);
   const incrementBtnRef = useRef<HTMLButtonElement>(null);
   const decrementBtnRef = useRef<HTMLButtonElement>(null);
   const focusStepperPendingRef = useRef(false);
 
+  const isList = viewMode === "list";
   const isOutOfStock = item.quantity_available <= 0;
   const isSelected = quantityInCart > 0;
   const isAtStockLimit = quantityInCart >= item.quantity_available;
@@ -166,260 +164,205 @@ export const ItemCard = memo(function ItemCard({
       !isRecentlyAdded ||
       cartFeedback.kind !== "bump" ||
       cartFeedback.seq === 0 ||
-      cartFeedback.seq === lastSeqRef.current
+      cartFeedback.seq === lastSeqRef.current ||
+      !cardScope.current
     ) {
       return;
     }
     lastSeqRef.current = cartFeedback.seq;
-    const node = cardRef.current;
-    if (!node) {
-      return;
-    }
-    node.classList.remove("animate-card-pop");
-    void node.offsetWidth;
-    node.classList.add("animate-card-pop");
-  }, [isRecentlyAdded, cartFeedback.kind, cartFeedback.seq]);
-
-  const handleAnimationEnd = () => {
-    cardRef.current?.classList.remove("animate-card-pop");
-  };
+    void animateCard(
+      cardScope.current,
+      { scale: [1, 1.02, 1] },
+      { duration: 0.26, ease: [0.34, 1.56, 0.64, 1] },
+    );
+  }, [
+    isRecentlyAdded,
+    cartFeedback.kind,
+    cartFeedback.seq,
+    cardScope,
+    animateCard,
+  ]);
 
   const limitReason = isAtStockLimit
     ? `Stok ${item.name} sudah maksimal (${item.quantity_available} unit)`
     : `Kuota maksimal tercapai untuk ${item.name}`;
 
-  const actionControl = isOutOfStock ? (
-    <button
-      type="button"
-      disabled
-      className="flex min-h-[44px] w-full items-center justify-center rounded-xl border border-border bg-surface-subtle px-2 text-xs font-semibold text-ink-secondary"
-    >
-      Sedang dipinjam
-    </button>
-  ) : isSelected ? (
-    <div
-      role="group"
-      aria-label={`Jumlah pinjam ${item.name}`}
-      className="animate-stepper-in grid min-h-[44px] w-full grid-cols-[minmax(44px,1fr)_auto_minmax(44px,1fr)] items-center overflow-hidden rounded-xl border border-primary bg-blue-soft"
-    >
-      <button
-        ref={decrementBtnRef}
-        type="button"
-        onClick={() => onDecrement(item.id)}
-        aria-label={`Kurangi jumlah ${item.name}`}
-        className="flex min-h-[44px] items-center justify-center text-primary transition-colors hover:bg-primary/10 active:bg-primary/15"
-      >
-        <MinusIcon className="size-4" strokeWidth={2.3} />
-      </button>
-      <span
-        aria-live="polite"
-        className="min-w-6 px-1 text-center text-sm font-bold tabular-nums text-primary"
-      >
-        {quantityInCart}
-      </span>
-      <button
-        ref={incrementBtnRef}
-        type="button"
-        onClick={() => onAdd(item)}
-        aria-label={
-          isIncrementLimited
-            ? `${limitReason}, ketuk untuk lihat pesan batas`
-            : `Tambah jumlah ${item.name}`
-        }
-        className={cn(
-          "flex min-h-[44px] items-center justify-center transition-colors",
-          isIncrementLimited
-            ? "text-ink-muted hover:bg-surface-subtle"
-            : "text-primary hover:bg-primary/10 active:bg-primary/15",
-        )}
-      >
-        <PlusIcon className="size-4" strokeWidth={2.3} />
-      </button>
-    </div>
-  ) : (
-    <button
-      type="button"
-      onClick={handleFirstAdd}
-      aria-label={`Tambah ${item.name} ke daftar pinjam`}
-      className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-border-strong bg-surface px-3 text-sm font-semibold text-ink-primary transition-colors hover:border-primary hover:bg-blue-soft hover:text-primary active:translate-y-px"
-    >
-      <PlusIcon className="size-4" strokeWidth={2.1} />
-      <span>Pinjam</span>
-    </button>
-  );
-
-  if (viewMode === "list") {
-    const compactListAction = isOutOfStock ? null : isSelected ? (
-      <div
-        role="group"
-        aria-label={`Jumlah pinjam ${item.name}`}
-        className="animate-stepper-in grid min-h-[44px] w-[112px] grid-cols-[44px_minmax(24px,1fr)_44px] items-center overflow-hidden rounded-xl border border-primary bg-blue-soft sm:w-[132px]"
-      >
-        <button
-          ref={decrementBtnRef}
-          type="button"
-          onClick={() => onDecrement(item.id)}
-          aria-label={`Kurangi jumlah ${item.name}`}
-          className="flex min-h-[44px] items-center justify-center text-primary transition-colors hover:bg-primary/10 active:bg-primary/15"
-        >
-          <MinusIcon className="size-4" strokeWidth={2.3} />
-        </button>
-        <span
-          aria-live="polite"
-          className="text-center text-sm font-bold tabular-nums text-primary"
-        >
-          {quantityInCart}
-        </span>
-        <button
-          ref={incrementBtnRef}
-          type="button"
-          onClick={() => onAdd(item)}
-          aria-label={
-            isIncrementLimited
-              ? `${limitReason}, ketuk untuk lihat pesan batas`
-              : `Tambah jumlah ${item.name}`
-          }
-          className={cn(
-            "flex min-h-[44px] items-center justify-center transition-colors",
-            isIncrementLimited
-              ? "text-ink-muted hover:bg-surface-subtle"
-              : "text-primary hover:bg-primary/10 active:bg-primary/15",
-          )}
-        >
-          <PlusIcon className="size-4" strokeWidth={2.3} />
-        </button>
-      </div>
-    ) : (
-      <button
-        type="button"
-        onClick={handleFirstAdd}
-        aria-label={`Tambah ${item.name} ke daftar pinjam`}
-        className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-border-strong bg-surface px-3.5 text-xs font-semibold text-ink-primary transition-colors hover:border-primary hover:bg-blue-soft hover:text-primary active:translate-y-px sm:w-[132px] sm:text-sm"
-      >
-        <PlusIcon className="size-4" strokeWidth={2.1} />
-        <span>Pinjam</span>
-      </button>
-    );
-
-    return (
-      <m.article
-        ref={cardRef}
-        layout="position"
-        transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-        onAnimationEnd={handleAnimationEnd}
-        className={cn(
-          "flex items-center gap-3 rounded-2xl border bg-surface p-3 transition-colors sm:gap-4",
-          isSelected
-            ? "border-primary ring-1 ring-primary/20"
-            : "border-border hover:border-border-strong",
-          isOutOfStock && "bg-surface/80",
-        )}
-      >
-        <button
-          type="button"
-          onClick={() => onOpenDetail(item)}
-          aria-label={`Lihat detail ${item.name}`}
-          className="group shrink-0 self-start rounded-xl focus-visible:outline-offset-2 sm:self-center"
-        >
-          <ItemMedia
-            photoUrl={item.photo_url}
-            alt={item.name}
-            category={item.category}
-            sizes="80px"
-            eager={eagerImage}
-            muted={isOutOfStock}
-            compactFallback
-            className="size-20 rounded-xl border border-border/70"
-          />
-        </button>
-
-        <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-          <button
-            type="button"
-            onClick={() => onOpenDetail(item)}
-            aria-label={`Lihat detail ${item.name}`}
-            className="group flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg text-left focus-visible:outline-offset-2"
-          >
-            <h2
-              className={cn(
-                "line-clamp-2 font-heading text-[15px] font-bold leading-snug transition-colors group-hover:text-primary sm:text-base",
-                isOutOfStock ? "text-ink-secondary" : "text-ink-primary",
-              )}
-            >
-              {item.name}
-            </h2>
-            <p className="line-clamp-1 text-xs font-medium text-ink-secondary">
-              {item.category} ({item.condition})
-            </p>
-            <div className="hidden pt-1 sm:block">
-              <StockTag quantityAvailable={item.quantity_available} />
-            </div>
-          </button>
-
-          <div className="flex items-center justify-between gap-2 sm:shrink-0 sm:justify-end">
-            <StockTag
-              quantityAvailable={item.quantity_available}
-              className="sm:hidden"
-            />
-            {compactListAction}
-          </div>
-        </div>
-      </m.article>
-    );
-  }
-
   return (
     <m.article
-      ref={cardRef}
+      ref={cardScope}
       layout="position"
       transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-      onAnimationEnd={handleAnimationEnd}
       className={cn(
-        "flex h-full flex-col rounded-2xl border bg-surface p-2.5 transition-colors",
+        "flex rounded-2xl border bg-surface transition-colors",
+        isList
+          ? "flex-col gap-2.5 p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+          : "h-full flex-col p-2.5",
         isSelected
           ? "border-primary ring-1 ring-primary/20"
           : "border-border hover:border-border-strong",
-        isOutOfStock && "bg-surface/80",
+        isOutOfStock && "bg-surface/85",
       )}
     >
+      {/* Satu tombol semantik tunggal untuk gambar & informasi (1 tab-stop di Grid maupun List) */}
       <button
         type="button"
         onClick={() => onOpenDetail(item)}
         aria-label={`Lihat detail ${item.name}`}
-        className="group flex flex-1 flex-col rounded-xl text-left focus-visible:outline-offset-2"
+        className={cn(
+          "group flex min-w-0 flex-1 rounded-xl text-left focus-visible:outline-offset-2",
+          isList ? "flex-row items-center gap-3 sm:gap-4" : "flex-col",
+        )}
       >
-        <div className="relative w-full">
+        <div
+          className={cn(
+            "relative shrink-0",
+            isList ? "size-20" : "w-full",
+          )}
+        >
           <ItemMedia
             photoUrl={item.photo_url}
             alt={item.name}
             category={item.category}
-            sizes="(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 25vw"
+            sizes={
+              isList
+                ? "80px"
+                : "(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 25vw"
+            }
             eager={eagerImage}
             muted={isOutOfStock}
-            className="aspect-[4/3] w-full rounded-xl border border-border/70"
+            compactFallback={isList}
+            className={cn(
+              "rounded-xl border border-border/70",
+              isList ? "size-20" : "aspect-[4/3] w-full",
+            )}
           />
-          <StockTag
-            quantityAvailable={item.quantity_available}
-            className="absolute left-2 top-2 max-w-[calc(100%-16px)] truncate"
-          />
+          {!isList && (
+            <StockTag
+              quantityAvailable={item.quantity_available}
+              className="absolute left-2 top-2 max-w-[calc(100%-16px)] truncate"
+            />
+          )}
         </div>
 
-        <div className="mt-2.5 flex flex-1 flex-col gap-0.5 px-0.5">
+        <div
+          className={cn(
+            "flex min-w-0 flex-1 flex-col gap-0.5",
+            isList ? "" : "mt-2.5 px-0.5",
+          )}
+        >
           <h2
             className={cn(
               "line-clamp-2 font-heading text-[15px] font-bold leading-snug transition-colors group-hover:text-primary",
+              isList && "sm:text-base",
               isOutOfStock ? "text-ink-secondary" : "text-ink-primary",
             )}
           >
             {item.name}
           </h2>
           <p className="line-clamp-1 text-xs font-medium text-ink-secondary">
-            {item.category}
+            {isList ? `${item.category} (${item.condition})` : item.category}
           </p>
+          {isList && (
+            <div className="hidden pt-1 sm:block">
+              <StockTag quantityAvailable={item.quantity_available} />
+            </div>
+          )}
         </div>
       </button>
 
-      <div className="mt-3 pt-0.5">{actionControl}</div>
+      <div
+        className={cn(
+          isList
+            ? "flex items-center justify-between gap-2 sm:shrink-0 sm:justify-end"
+            : "mt-3 pt-0.5",
+        )}
+      >
+        {isList && (
+          <StockTag
+            quantityAvailable={item.quantity_available}
+            className="sm:hidden"
+          />
+        )}
+
+        {isOutOfStock ? (
+          <button
+            type="button"
+            onClick={() => onOpenDetail(item)}
+            aria-label={`Lihat detail ${item.name} yang sedang dipinjam`}
+            className={cn(
+              "flex min-h-[44px] items-center justify-center rounded-xl border border-border-strong bg-surface font-semibold text-ink-primary transition-colors hover:border-primary hover:bg-blue-soft hover:text-primary active:translate-y-px",
+              isList ? "px-3.5 text-xs sm:w-[132px] sm:text-sm" : "w-full px-3 text-sm",
+            )}
+          >
+            Lihat detail
+          </button>
+        ) : isSelected ? (
+          <div
+            role="group"
+            aria-label={`Jumlah pinjam ${item.name}`}
+            className={cn(
+              "animate-stepper-in grid min-h-[44px] items-center overflow-hidden rounded-xl border border-primary bg-blue-soft",
+              isList
+                ? "w-[120px] grid-cols-[44px_minmax(32px,1fr)_44px] sm:w-[136px]"
+                : "w-full grid-cols-[minmax(44px,1fr)_auto_minmax(44px,1fr)]",
+            )}
+          >
+            <button
+              ref={decrementBtnRef}
+              type="button"
+              onClick={() => onDecrement(item.id)}
+              aria-label={`Kurangi jumlah ${item.name}`}
+              className="flex min-h-[44px] items-center justify-center text-primary transition-colors hover:bg-primary/10 active:bg-primary/15"
+            >
+              <MinusIcon className="size-4" strokeWidth={2.3} />
+            </button>
+            <span
+              aria-live="polite"
+              className="flex min-w-7 flex-col items-center justify-center px-1 text-center leading-none tabular-nums text-primary"
+            >
+              <span className="text-sm font-bold">{quantityInCart}</span>
+              {isIncrementLimited && (
+                <span className="mt-0.5 text-[9px] font-semibold uppercase tracking-wide text-ink-secondary">
+                  Maks
+                </span>
+              )}
+            </span>
+            <button
+              ref={incrementBtnRef}
+              type="button"
+              onClick={() => onAdd(item)}
+              aria-label={
+                isIncrementLimited
+                  ? `${limitReason}, ketuk untuk lihat pesan batas`
+                  : `Tambah jumlah ${item.name}`
+              }
+              className={cn(
+                "flex min-h-[44px] items-center justify-center transition-colors",
+                isIncrementLimited
+                  ? "bg-surface-subtle/70 text-ink-muted opacity-45 hover:opacity-65"
+                  : "text-primary hover:bg-primary/10 active:bg-primary/15",
+              )}
+            >
+              <PlusIcon className="size-4" strokeWidth={2.3} />
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={handleFirstAdd}
+            aria-label={`Tambah ${item.name} ke daftar pinjam`}
+            className={cn(
+              "flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-border-strong bg-surface font-semibold text-ink-primary transition-colors hover:border-primary hover:bg-blue-soft hover:text-primary active:translate-y-px",
+              isList
+                ? "px-3.5 text-xs sm:w-[132px] sm:text-sm"
+                : "w-full px-3 text-sm",
+            )}
+          >
+            <PlusIcon className="size-4" strokeWidth={2.1} />
+            <span>Pinjam</span>
+          </button>
+        )}
+      </div>
     </m.article>
   );
 });

@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { m } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import {
   AlertCircleIcon,
   CheckCircleIcon,
@@ -85,7 +85,7 @@ export function LoginCard({
   nextPath = "/",
   initialError = null,
   heading = "Masuk ke pinjam.in",
-  description = "Gunakan akun Google atau kode OTP 6 digit ke email aktif kamu (Gmail atau email kampus UMS).",
+  description = "Masuk dengan Google atau kode OTP 6 digit ke email aktif kamu.",
   compact = false,
 }: LoginCardProps) {
   const router = useRouter();
@@ -372,164 +372,168 @@ export function LoginCard({
         <Separator className="flex-1" />
       </div>
 
-      {step === "email" ? (
-        <m.form
-          key="otp-email"
-          initial={{ opacity: 0, x: -8 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-          onSubmit={handleSendSubmit}
-          noValidate
-          className="space-y-4"
-        >
-          <div className="space-y-2">
-            <Label
-              htmlFor={emailInputId}
-              className="text-sm font-semibold text-ink-primary"
-            >
-              Alamat email
-            </Label>
-            <Input
-              id={emailInputId}
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              value={emailInput}
-              onChange={(event) => {
-                setEmailInput(event.target.value);
-                if (errorMessage) {
-                  setErrorMessage(null);
-                }
-              }}
-              placeholder="nama@email.com"
-              disabled={isBusy}
-              required
-              aria-describedby={emailHintId}
-              className="min-h-[44px] rounded-xl border-border-strong bg-surface px-3.5 text-base text-ink-primary placeholder:text-ink-muted md:text-sm"
-            />
-            <p id={emailHintId} className="text-xs leading-relaxed text-ink-muted">
-              Kode OTP 6 digit dan pengingat pengembalian akan dikirim ke email
-              ini.
-            </p>
-          </div>
-
-          <Button
-            type="submit"
-            variant="outline"
-            disabled={isBusy || !hasSupabaseConfig}
-            className="min-h-[46px] w-full gap-2 rounded-xl border-border-strong bg-surface-subtle/60 px-4 text-sm font-semibold text-ink-primary hover:bg-surface-subtle"
+      <AnimatePresence mode="wait" initial={false}>
+        {step === "email" ? (
+          <m.form
+            key="otp-email"
+            initial={{ opacity: 0, x: -14 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -14 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            onSubmit={handleSendSubmit}
+            noValidate
+            className="space-y-4"
           >
-            {pendingAction === "send" ? (
-              <SpinnerIcon className="size-4 animate-spin" />
-            ) : (
-              <MailIcon className="size-4" />
-            )}
-            <span>
-              {pendingAction === "send"
-                ? "Mengirim kode OTP..."
-                : "Kirim kode OTP"}
-            </span>
-          </Button>
-        </m.form>
-      ) : (
-        <m.form
-          key="otp-verify"
-          initial={{ opacity: 0, x: 8 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-          onSubmit={handleVerifySubmit}
-          noValidate
-          className="space-y-4"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-subtle px-3.5 py-2.5">
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-ink-secondary">
-                Kode dikirim ke
-              </p>
-              <p className="truncate text-sm font-semibold text-ink-primary">
-                {targetEmail}
+            <div className="space-y-2">
+              <Label
+                htmlFor={emailInputId}
+                className="text-sm font-semibold text-ink-primary"
+              >
+                Alamat email
+              </Label>
+              <Input
+                id={emailInputId}
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                value={emailInput}
+                onChange={(event) => {
+                  setEmailInput(event.target.value);
+                  if (errorMessage) {
+                    setErrorMessage(null);
+                  }
+                }}
+                placeholder="nama@email.com"
+                disabled={isBusy}
+                required
+                aria-describedby={emailHintId}
+                className="min-h-[44px] rounded-xl border-border-strong bg-surface px-3.5 text-base text-ink-primary placeholder:text-ink-muted md:text-sm"
+              />
+              <p id={emailHintId} className="text-xs leading-relaxed text-ink-muted">
+                Kode OTP dan pengingat dikirim ke email ini. Email
+                @student.ums.ac.id otomatis mencatat NIM.
               </p>
             </div>
-            <button
+
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={isBusy || !hasSupabaseConfig}
+              className="min-h-[46px] w-full gap-2 rounded-xl border-border-strong bg-surface-subtle/60 px-4 text-sm font-semibold text-ink-primary hover:bg-surface-subtle"
+            >
+              {pendingAction === "send" ? (
+                <SpinnerIcon className="size-4 animate-spin" />
+              ) : (
+                <MailIcon className="size-4" />
+              )}
+              <span>
+                {pendingAction === "send"
+                  ? "Mengirim kode OTP..."
+                  : "Kirim kode OTP"}
+              </span>
+            </Button>
+          </m.form>
+        ) : (
+          <m.form
+            key="otp-verify"
+            initial={{ opacity: 0, x: 14 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 14 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            onSubmit={handleVerifySubmit}
+            noValidate
+            className="space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-subtle px-3.5 py-2.5">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-ink-secondary">
+                  Kode dikirim ke
+                </p>
+                <p className="truncate text-sm font-semibold text-ink-primary">
+                  {targetEmail}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleChangeEmail}
+                disabled={isBusy}
+                className="inline-flex min-h-[44px] shrink-0 items-center rounded-lg px-2 text-xs font-semibold text-primary hover:bg-blue-soft disabled:opacity-50"
+              >
+                Ganti email
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <Label
+                htmlFor={otpInputId}
+                className="text-sm font-semibold text-ink-primary"
+              >
+                Kode OTP 6 digit
+              </Label>
+              <Input
+                id={otpInputId}
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={otpCode}
+                onChange={(event) => {
+                  const digitsOnly = event.target.value
+                    .replace(/\D/g, "")
+                    .slice(0, 6);
+                  setOtpCode(digitsOnly);
+                  if (errorMessage) {
+                    setErrorMessage(null);
+                  }
+                }}
+                placeholder="Masukkan 6 digit angka"
+                disabled={isBusy}
+                required
+                aria-describedby={otpHintId}
+                className="min-h-[44px] rounded-xl border-border-strong bg-surface px-3.5 text-base font-semibold tracking-widest tabular-nums text-ink-primary placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-ink-muted"
+              />
+              <p id={otpHintId} className="text-xs leading-relaxed text-ink-muted">
+                Periksa kotak masuk atau folder spam email kamu.
+              </p>
+            </div>
+
+            <Button
+              type="submit"
+              disabled={isBusy || !hasSupabaseConfig || otpCode.length !== 6}
+              className="min-h-[46px] w-full gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-blue-primary-hover"
+            >
+              {pendingAction === "verify" ? (
+                <SpinnerIcon className="size-4 animate-spin" />
+              ) : null}
+              <span>
+                {pendingAction === "verify"
+                  ? "Memverifikasi kode..."
+                  : "Verifikasi & Masuk"}
+              </span>
+            </Button>
+
+            <Button
               type="button"
-              onClick={handleChangeEmail}
-              disabled={isBusy}
-              className="inline-flex min-h-[44px] shrink-0 items-center rounded-lg px-2 text-xs font-semibold text-primary hover:bg-blue-soft disabled:opacity-50"
+              variant="outline"
+              disabled={isBusy || resendCooldown > 0 || !hasSupabaseConfig}
+              onClick={() => void requestOtp(targetEmail, "resend")}
+              className="min-h-[44px] w-full gap-2 rounded-xl border-border-strong bg-surface px-4 text-sm font-semibold text-ink-primary hover:bg-surface-subtle"
             >
-              Ganti email
-            </button>
-          </div>
-
-          <div className="space-y-2">
-            <Label
-              htmlFor={otpInputId}
-              className="text-sm font-semibold text-ink-primary"
-            >
-              Kode OTP 6 digit
-            </Label>
-            <Input
-              id={otpInputId}
-              type="text"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              value={otpCode}
-              onChange={(event) => {
-                const digitsOnly = event.target.value
-                  .replace(/\D/g, "")
-                  .slice(0, 6);
-                setOtpCode(digitsOnly);
-                if (errorMessage) {
-                  setErrorMessage(null);
-                }
-              }}
-              placeholder="Masukkan 6 digit angka"
-              disabled={isBusy}
-              required
-              aria-describedby={otpHintId}
-              className="min-h-[44px] rounded-xl border-border-strong bg-surface px-3.5 text-base font-semibold tracking-widest tabular-nums text-ink-primary placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-ink-muted"
-            />
-            <p id={otpHintId} className="text-xs leading-relaxed text-ink-muted">
-              Periksa kotak masuk atau folder spam email kamu.
-            </p>
-          </div>
-
-          <Button
-            type="submit"
-            disabled={isBusy || !hasSupabaseConfig || otpCode.length !== 6}
-            className="min-h-[46px] w-full gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-blue-primary-hover"
-          >
-            {pendingAction === "verify" ? (
-              <SpinnerIcon className="size-4 animate-spin" />
-            ) : null}
-            <span>
-              {pendingAction === "verify"
-                ? "Memverifikasi kode..."
-                : "Verifikasi & Masuk"}
-            </span>
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            disabled={isBusy || resendCooldown > 0 || !hasSupabaseConfig}
-            onClick={() => void requestOtp(targetEmail, "resend")}
-            className="min-h-[44px] w-full gap-2 rounded-xl border-border-strong bg-surface px-4 text-sm font-semibold text-ink-primary hover:bg-surface-subtle"
-          >
-            {pendingAction === "resend" ? (
-              <SpinnerIcon className="size-4 animate-spin" />
-            ) : (
-              <RefreshIcon className="size-4" />
-            )}
-            <span className="tabular-nums">
-              {pendingAction === "resend"
-                ? "Mengirim ulang kode..."
-                : resendCooldown > 0
-                  ? `Kirim ulang kode OTP (${resendCooldown} detik)`
-                  : "Kirim ulang kode OTP"}
-            </span>
-          </Button>
-        </m.form>
-      )}
+              {pendingAction === "resend" ? (
+                <SpinnerIcon className="size-4 animate-spin" />
+              ) : (
+                <RefreshIcon className="size-4" />
+              )}
+              <span className="tabular-nums">
+                {pendingAction === "resend"
+                  ? "Mengirim ulang kode..."
+                  : resendCooldown > 0
+                    ? `Kirim ulang kode OTP (${resendCooldown} detik)`
+                    : "Kirim ulang kode OTP"}
+              </span>
+            </Button>
+          </m.form>
+        )}
+      </AnimatePresence>
     </section>
   );
 }

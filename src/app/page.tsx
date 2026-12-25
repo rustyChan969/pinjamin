@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Katalog",
   description:
-    "Lihat ketersediaan barang pinjam.in dan ajukan peminjaman mandiri mahasiswa UMS.",
+    "Lihat ketersediaan barang dan ajukan peminjaman mandiri di pinjam.in.",
 };
 
 interface OpenLoanRow {
@@ -28,9 +28,9 @@ interface OpenLoanRow {
 
 function mapCatalogQueryError(code: string | undefined): string {
   if (code === "PGRST205" || code === "42P01") {
-    return "Tabel katalog barang belum tersedia di basis data. Terapkan migrasi Supabase terlebih dahulu lalu muat ulang halaman ini.";
+    return "Daftar barang belum dapat ditampilkan saat ini. Coba muat ulang beberapa saat lagi atau hubungi pengelola.";
   }
-  return "Tidak dapat mengambil daftar barang dari basis data saat ini. Silakan coba muat ulang beberapa saat lagi.";
+  return "Tidak dapat mengambil daftar barang saat ini. Silakan coba muat ulang beberapa saat lagi.";
 }
 
 export default async function HomePage() {

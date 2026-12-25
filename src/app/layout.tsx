@@ -27,7 +27,7 @@ export const metadata: Metadata = {
     default: "pinjam.in",
     template: "%s | pinjam.in",
   },
-  description: "Peminjaman dan donasi barang self-service kampus UMS",
+  description: "Peminjaman dan donasi barang self-service",
   appleWebApp: {
     capable: true,
     title: "pinjam.in",

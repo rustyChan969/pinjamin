@@ -1,5 +1,6 @@
-const CACHE_NAME = "pinjamin-static-v1";
-const PRECACHE_URLS = ["/icons/icon-192.png", "/icons/icon-512.png"];
+const CACHE_NAME = "pinjamin-static-v2";
+const OFFLINE_URL = "/offline";
+const PRECACHE_URLS = [OFFLINE_URL, "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -47,16 +48,28 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Keep API, auth, Supabase, cross-origin, and HTML navigations strictly network-only.
+  // Keep API, auth, and Supabase strictly network-only.
   if (
     url.origin !== self.location.origin ||
     isSupabaseHost(url.hostname) ||
     url.pathname.startsWith("/api/") ||
-    url.pathname.startsWith("/auth/") ||
+    url.pathname.startsWith("/auth/")
+  ) {
+    return;
+  }
+
+  // Network-first for HTML navigations with clean offline fallback page.
+  if (
     request.mode === "navigate" ||
     request.destination === "document" ||
     (request.headers.get("accept") || "").includes("text/html")
   ) {
+    event.respondWith(
+      fetch(request).catch(async () => {
+        const cachedOffline = await caches.match(OFFLINE_URL);
+        return cachedOffline || Response.error();
+      }),
+    );
     return;
   }
 

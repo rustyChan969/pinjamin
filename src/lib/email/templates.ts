@@ -7,7 +7,7 @@ import {
 import { isValidCalendarDate } from "@/lib/domain/dates";
 import { EMAIL_THEME } from "./theme";
 
-const UNCONFIGURED_RACK_LABEL = "Lokasi rak belum dikonfigurasi";
+const UNCONFIGURED_RACK_LABEL = "Lokasi rak belum ditetapkan";
 
 const idDateFormatter = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
@@ -265,7 +265,7 @@ function renderEmailShell(options: {
     </tr>
     <tr>
       <td style="padding:14px 4px 0;font-size:12px;line-height:1.5;color:${EMAIL_THEME.inkMuted};">
-        Email ini dikirim otomatis oleh layanan pinjam.in untuk membantu pengelolaan peminjaman mandiri mahasiswa UMS.
+        Email ini dikirim otomatis oleh layanan pinjam.in untuk membantu pengelolaan peminjaman mandiri.
       </td>
     </tr>
   </table>
@@ -400,8 +400,8 @@ export function buildReminderEmail(type: ReminderEmailType, data: ReminderEmailD
     paragraphs = [
       `Hari ini (${formattedDueDate}) adalah batas pengembalian untuk pinjamanmu.`,
       rackLocation === UNCONFIGURED_RACK_LABEL
-        ? "Mohon taruh kembali barang di rak pinjam.in dan selesaikan pencatatan pengembalian agar mahasiswa lain bisa ikut memakainya."
-        : `Mohon taruh kembali barang di ${rackLocation} dan selesaikan pencatatan pengembalian agar mahasiswa lain bisa ikut memakainya.`,
+        ? "Mohon taruh kembali barang di rak pinjam.in dan selesaikan pencatatan pengembalian agar pengguna lain bisa ikut memakainya."
+        : `Mohon taruh kembali barang di ${rackLocation} dan selesaikan pencatatan pengembalian agar pengguna lain bisa ikut memakainya.`,
     ];
   } else {
     const overdueDaysText =
@@ -493,7 +493,7 @@ export function buildReturnReceiptEmail(data: ReturnReceiptEmailData): EmailTemp
   ];
   if (hasDamagedItems) {
     introParagraphs.push(
-      "Untuk barang yang dilaporkan berkendala, kami memindahkannya ke status karantina dan meneruskan laporan ke PIC agar tidak dipinjam mahasiswa berikutnya sebelum diperiksa.",
+      "Untuk barang yang dilaporkan berkendala, kami memindahkannya ke status karantina dan meneruskan laporan ke PIC agar tidak dipinjam pengguna berikutnya sebelum diperiksa.",
     );
   }
 
@@ -599,7 +599,7 @@ export function buildDamagedItemPicAlertEmail(
   ];
 
   const paragraphs = [
-    "Mahasiswa melaporkan kendala atau kerusakan saat mengembalikan barang. Sistem sudah memindahkan unit terkait ke karantina sehingga tidak langsung tersedia untuk dipinjam ulang.",
+    "Peminjam melaporkan kendala atau kerusakan saat mengembalikan barang. Sistem sudah memindahkan unit terkait ke karantina sehingga tidak langsung tersedia untuk dipinjam ulang.",
     "Mohon periksa kondisi fisik barang di rak dan tindak lanjuti jika diperlukan.",
   ];
 

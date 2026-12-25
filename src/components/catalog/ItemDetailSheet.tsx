@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/sheet";
 import type { CartError } from "@/lib/cart/cart-reducer";
 import { MAX_ACTIVE_UNITS, MAX_BORROW_DAYS } from "@/lib/domain/constants";
+import { UNCONFIGURED_RACK_LABEL } from "@/lib/domain/format";
 import { cn } from "@/lib/utils";
 import type { Item } from "@/types/database";
 
@@ -84,7 +85,7 @@ export function ItemDetailSheet({
   }
 
   const resolvedLocation =
-    item.location_label.trim() || rackLocation || "Lokasi rak belum ditetapkan";
+    item.location_label.trim() || rackLocation || UNCONFIGURED_RACK_LABEL;
 
   const handleFirstAdd = () => {
     if (!isIncrementLimited) {
@@ -240,9 +241,14 @@ export function ItemDetailSheet({
                 </button>
                 <span
                   aria-live="polite"
-                  className="text-center text-sm font-bold tabular-nums text-primary"
+                  className="flex flex-col items-center justify-center text-center leading-none tabular-nums text-primary"
                 >
-                  {quantityInCart}
+                  <span className="text-sm font-bold">{quantityInCart}</span>
+                  {isIncrementLimited && (
+                    <span className="mt-0.5 text-[9px] font-semibold uppercase tracking-wide text-ink-secondary">
+                      Maks
+                    </span>
+                  )}
                 </span>
                 <button
                   ref={incrementBtnRef}
@@ -256,7 +262,7 @@ export function ItemDetailSheet({
                   className={cn(
                     "flex min-h-[48px] items-center justify-center transition-colors",
                     isIncrementLimited
-                      ? "text-ink-muted hover:bg-surface-subtle"
+                      ? "bg-surface-subtle/70 text-ink-muted opacity-45 hover:opacity-65"
                       : "text-primary hover:bg-primary/10 active:bg-primary/15",
                   )}
                 >

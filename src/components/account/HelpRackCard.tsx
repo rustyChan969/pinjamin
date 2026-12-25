@@ -1,61 +1,15 @@
 import { ExternalLinkIcon, MailIcon, PinLocationIcon } from "@/components/icons";
-import { hasPicContactConfigured } from "@/lib/config/env";
 import {
   CANCEL_WINDOW_MINUTES,
   MAX_ACTIVE_UNITS,
   MAX_BORROW_DAYS,
 } from "@/lib/domain/constants";
+import { getSafePicLinks } from "@/lib/domain/format";
 
 export interface HelpRackCardProps {
   rackLocation: string | null;
   picContactUrl: string | null;
   picEmail: string | null;
-}
-
-interface SafePicLink {
-  href: string;
-  label: string;
-  external: boolean;
-}
-
-function getSafePicLinks(
-  picContactUrl: string | null,
-  picEmail: string | null,
-): SafePicLink[] {
-  if (!hasPicContactConfigured({ picContactUrl, picEmail })) {
-    return [];
-  }
-
-  const links: SafePicLink[] = [];
-  const trimmedUrl = picContactUrl?.trim() ?? "";
-  if (trimmedUrl.length > 0) {
-    try {
-      const parsed = new URL(trimmedUrl);
-      if (parsed.protocol === "https:" || parsed.protocol === "http:") {
-        links.push({
-          href: parsed.toString(),
-          label: "Hubungi PIC",
-          external: true,
-        });
-      }
-    } catch {
-      // Ignore malformed contact URL instead of rendering a broken link.
-    }
-  }
-
-  const trimmedEmail = picEmail?.trim() ?? "";
-  if (
-    trimmedEmail.length > 0 &&
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)
-  ) {
-    links.push({
-      href: `mailto:${trimmedEmail}`,
-      label: trimmedEmail,
-      external: false,
-    });
-  }
-
-  return links;
 }
 
 export function HelpRackCard({

@@ -9,7 +9,7 @@
   --surface-subtle: #f1f5f9;
   --surface-warm: #fdfbf7;
   --border: #e2e8f0;
-  --border-strong: #cbd5e1;
+  --border-strong: #7c8ba1;
 
   /* Teks (Terverifikasi WCAG AA >= 4.5:1 di semua permukaan) */
   --ink-primary: #0f172a;
@@ -301,22 +301,22 @@
   animation: pinjam-stepper-in 220ms var(--ease-out-expo) 1 both;
 }
 
-/* Animasi Ilustrasi Editorial SVG (one-shot, perspektif engsel alami) */
+/* Animasi Ilustrasi Editorial SVG (one-shot, engsel lurus tanpa distorsi) */
 @keyframes pinjam-door-swing-open {
   from {
-    transform: scaleX(1) skewY(0deg);
+    transform: scaleX(1);
   }
   to {
-    transform: scaleX(0.24) skewY(-10deg);
+    transform: scaleX(0.14);
   }
 }
 
 @keyframes pinjam-door-close {
   from {
-    transform: scaleX(0.24) skewY(-10deg);
+    transform: scaleX(0.14);
   }
   to {
-    transform: scaleX(1) skewY(0deg);
+    transform: scaleX(1);
   }
 }
 
@@ -497,7 +497,7 @@
   }
 
   .illust-door-open {
-    transform: scaleX(0.24) skewY(-10deg);
+    transform: scaleX(0.14);
   }
 
   .illust-door-close {

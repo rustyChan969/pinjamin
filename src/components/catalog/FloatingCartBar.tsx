@@ -1,8 +1,13 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { AnimatePresence, m } from "motion/react";
-import { AlertCircleIcon, BagIcon, CloseIcon } from "@/components/icons";
+import { AnimatePresence, m, useAnimate } from "motion/react";
+import {
+  AlertCircleIcon,
+  BagIcon,
+  ChevronUpIcon,
+  CloseIcon,
+} from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import type { CartError, CartFeedbackKind } from "@/lib/cart/cart-reducer";
 import { MAX_ACTIVE_UNITS } from "@/lib/domain/constants";
@@ -14,6 +19,7 @@ export interface FloatingCartBarProps {
   lastError: CartError | null;
   cartFeedback: { kind: CartFeedbackKind; seq: number };
   onClearError: () => void;
+  onOpenPreview: () => void;
   onCheckout: () => void;
 }
 
@@ -24,9 +30,10 @@ export function FloatingCartBar({
   lastError,
   cartFeedback,
   onClearError,
+  onOpenPreview,
   onCheckout,
 }: FloatingCartBarProps) {
-  const barRef = useRef<HTMLDivElement>(null);
+  const [barScope, animateBar] = useAnimate<HTMLDivElement>();
   const lastSeqRef = useRef(0);
   const isVisible = distinctCount > 0 && totalUnits > 0;
 
@@ -35,23 +42,28 @@ export function FloatingCartBar({
       !isVisible ||
       !cartFeedback.kind ||
       cartFeedback.seq === 0 ||
-      cartFeedback.seq === lastSeqRef.current
+      cartFeedback.seq === lastSeqRef.current ||
+      !barScope.current
     ) {
       return;
     }
     lastSeqRef.current = cartFeedback.seq;
-    const node = barRef.current;
-    if (!node) {
+
+    if (cartFeedback.kind === "shake") {
+      void animateBar(
+        barScope.current,
+        { x: [0, -6, 6, -4, 4, 0] },
+        { duration: 0.34, ease: "easeOut" },
+      );
       return;
     }
-    node.classList.remove("animate-cart-bump", "animate-cart-shake");
-    void node.offsetWidth;
-    node.classList.add(
-      cartFeedback.kind === "shake"
-        ? "animate-cart-shake"
-        : "animate-cart-bump",
+
+    void animateBar(
+      barScope.current,
+      { y: [0, -3, 0], scale: [1, 1.02, 1] },
+      { duration: 0.28, ease: [0.34, 1.56, 0.64, 1] },
     );
-  }, [isVisible, cartFeedback.kind, cartFeedback.seq]);
+  }, [isVisible, cartFeedback.kind, cartFeedback.seq, barScope, animateBar]);
 
   useEffect(() => {
     if (!lastError) {
@@ -72,10 +84,6 @@ export function FloatingCartBar({
       ? `Kuota ${usedQuota}/${MAX_ACTIVE_UNITS} unit`
       : `${distinctCount} jenis barang`;
 
-  const handleAnimationEnd = () => {
-    barRef.current?.classList.remove("animate-cart-bump", "animate-cart-shake");
-  };
-
   return (
     <AnimatePresence>
       {isVisible && (
@@ -92,9 +100,8 @@ export function FloatingCartBar({
           className="pointer-events-none fixed inset-x-0 bottom-[calc(78px+env(safe-area-inset-bottom))] z-30 px-4 lg:bottom-6"
         >
           <div
-            ref={barRef}
-            onAnimationEnd={handleAnimationEnd}
-            className="pointer-events-auto mx-auto w-full max-w-lg rounded-2xl border border-border-strong bg-surface p-3 shadow-overlay"
+            ref={barScope}
+            className="pointer-events-auto mx-auto w-full max-w-lg rounded-2xl border border-border-strong bg-surface p-2.5 shadow-overlay sm:p-3"
           >
             {lastError && (
               <div
@@ -117,23 +124,31 @@ export function FloatingCartBar({
               </div>
             )}
 
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex items-center justify-between gap-2.5">
+              <button
+                type="button"
+                onClick={onOpenPreview}
+                aria-label={`Lihat daftar pinjam, ${totalUnits} dari ${MAX_ACTIVE_UNITS} unit dipilih`}
+                className="group flex min-h-[44px] min-w-0 flex-1 items-center gap-2.5 rounded-xl px-1.5 py-1 text-left transition-colors hover:bg-surface-subtle active:bg-border/40"
+              >
                 <span
                   aria-hidden="true"
                   className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-soft text-primary"
                 >
                   <BagIcon active className="size-5" />
                 </span>
-                <div className="min-w-0">
-                  <p className="text-sm font-bold tabular-nums text-ink-primary">
-                    {totalUnits}/{MAX_ACTIVE_UNITS} unit dipilih
-                  </p>
-                  <p className="truncate text-xs font-medium tabular-nums text-ink-secondary">
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1 text-sm font-bold tabular-nums text-ink-primary">
+                    <span className="truncate">
+                      {totalUnits}/{MAX_ACTIVE_UNITS} unit dipilih
+                    </span>
+                    <ChevronUpIcon className="size-3.5 shrink-0 text-ink-secondary transition-transform group-hover:-translate-y-0.5 group-hover:text-primary" />
+                  </span>
+                  <span className="block truncate text-xs font-medium tabular-nums text-ink-secondary">
                     {summaryText}
-                  </p>
-                </div>
-              </div>
+                  </span>
+                </span>
+              </button>
 
               <Button
                 type="button"
