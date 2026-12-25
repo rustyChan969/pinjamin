@@ -9,6 +9,7 @@ import {
   DonateIcon,
   ReturnIcon,
 } from "@/components/icons";
+import { useNavBadge } from "@/components/layout/NavBadgeProvider";
 import { cn } from "@/lib/utils";
 
 interface BottomNavProps {
@@ -24,10 +25,13 @@ const NAV_TABS = [
 ] as const;
 
 export function BottomNav({
-  activeLoansCount = 0,
-  hasOverdue = false,
+  activeLoansCount: propLoansCount,
+  hasOverdue: propHasOverdue,
 }: BottomNavProps) {
   const pathname = usePathname();
+  const navBadge = useNavBadge();
+  const activeLoansCount = propLoansCount ?? navBadge.activeLoansCount;
+  const hasOverdue = propHasOverdue ?? navBadge.hasOverdue;
   const badgeLabel = activeLoansCount > 9 ? "9+" : String(activeLoansCount);
 
   return (

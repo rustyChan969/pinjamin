@@ -60,6 +60,26 @@ async function readBrevoErrorDetail(response: Response): Promise<string | null> 
   }
 }
 
+export interface EmailDeliveryStatus {
+  configured: boolean;
+  skipped: boolean;
+}
+
+export function getEmailDeliveryStatus(): EmailDeliveryStatus {
+  const { brevoApiKey, emailFromAddress } = getServerEnv();
+  const isProduction = process.env.NODE_ENV === "production";
+
+  if (!brevoApiKey && !isProduction) {
+    return { configured: false, skipped: true };
+  }
+
+  if (!brevoApiKey || !emailFromAddress) {
+    return { configured: false, skipped: false };
+  }
+
+  return { configured: true, skipped: false };
+}
+
 export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult> {
   const { brevoApiKey, emailFromAddress, emailFromName } = getServerEnv();
   const isProduction = process.env.NODE_ENV === "production";

@@ -1,9 +1,14 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { getCurrentStudent } from "@/lib/auth/session";
+import { invalidateCatalogCache } from "@/lib/catalog/cache";
 import { MAX_BORROW_DAYS } from "@/lib/domain/constants";
 import { isValidDueDateWib } from "@/lib/domain/dates";
 import { createLoanSchema } from "@/lib/domain/validation";
-import { EmailSendError, sendEmail } from "@/lib/email/adapter";
+import {
+  EmailSendError,
+  getEmailDeliveryStatus,
+  sendEmail,
+} from "@/lib/email/adapter";
 import {
   buildBorrowConfirmationEmail,
   type EmailLoanItem,
@@ -198,63 +203,75 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
+  invalidateCatalogCache();
+
+  const emailStatus = getEmailDeliveryStatus();
   let emailWarning = false;
   let emailSkipped = false;
 
-  try {
-    const { data: loanItemsData, error: loanItemsError } = await supabase
-      .from("loan_items")
-      .select("item_id, quantity, items(name)")
-      .eq("loan_id", rpcData.loan_id);
+  if (!emailStatus.configured) {
+    emailWarning = true;
+    emailSkipped = emailStatus.skipped;
+  } else {
+    const borrowerName =
+      parsed.data.fullName ?? student.profile.full_name.trim();
+    const borrowerEmail = student.email;
+    const borrowerNim = student.profile.nim;
+    const loanId = rpcData.loan_id;
+    const loanCode = rpcData.loan_code;
+    const dueDate = rpcData.due_date;
+    const notes = parsed.data.notes ?? null;
 
-    if (loanItemsError || !loanItemsData || loanItemsData.length === 0) {
-      console.error(
-        "[loans] Failed to load loan items for email:",
-        loanItemsError?.code ?? "empty_rows",
-      );
-      emailWarning = true;
-    } else {
-      const emailItems: EmailLoanItem[] = [];
-      for (const row of loanItemsData as LoanItemWithNameRow[]) {
-        const name = extractItemName(row.items);
-        if (name && typeof row.quantity === "number" && row.quantity > 0) {
-          emailItems.push({ name, quantity: row.quantity });
+    after(async () => {
+      try {
+        const { data: loanItemsData, error: loanItemsError } = await supabase
+          .from("loan_items")
+          .select("item_id, quantity, items(name)")
+          .eq("loan_id", loanId);
+
+        if (loanItemsError || !loanItemsData || loanItemsData.length === 0) {
+          console.error(
+            "[loans] Failed to load loan items for email:",
+            loanItemsError?.code ?? "empty_rows",
+          );
+          return;
         }
-      }
 
-      if (emailItems.length === 0) {
-        console.error("[loans] Loan item names unavailable for confirmation email");
-        emailWarning = true;
-      } else {
-        const borrowerName =
-          parsed.data.fullName ?? student.profile.full_name.trim();
+        const emailItems: EmailLoanItem[] = [];
+        for (const row of loanItemsData as LoanItemWithNameRow[]) {
+          const name = extractItemName(row.items);
+          if (name && typeof row.quantity === "number" && row.quantity > 0) {
+            emailItems.push({ name, quantity: row.quantity });
+          }
+        }
+
+        if (emailItems.length === 0) {
+          console.error("[loans] Loan item names unavailable for confirmation email");
+          return;
+        }
+
         const template = buildBorrowConfirmationEmail({
           borrowerName,
-          nim: student.profile.nim,
-          loanCode: rpcData.loan_code,
+          nim: borrowerNim,
+          loanCode,
           items: emailItems,
-          dueDate: rpcData.due_date,
-          notes: parsed.data.notes ?? null,
+          dueDate,
+          notes,
         });
 
-        const emailResult = await sendEmail({
-          to: [{ email: student.email, name: borrowerName }],
+        await sendEmail({
+          to: [{ email: borrowerEmail, name: borrowerName }],
           subject: template.subject,
           htmlContent: template.htmlContent,
           textContent: template.textContent,
         });
-        if (emailResult.skipped) {
-          emailWarning = true;
-          emailSkipped = true;
-        }
+      } catch (error) {
+        console.error(
+          "[loans] Confirmation email failed:",
+          formatSafeErrorTag(error),
+        );
       }
-    }
-  } catch (error) {
-    console.error(
-      "[loans] Confirmation email failed:",
-      formatSafeErrorTag(error),
-    );
-    emailWarning = true;
+    });
   }
 
   const responseBody: {

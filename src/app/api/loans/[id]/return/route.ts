@@ -1,12 +1,17 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getCurrentStudent } from "@/lib/auth/session";
+import { invalidateCatalogCache } from "@/lib/catalog/cache";
 import { getServerEnv, publicEnv } from "@/lib/config/env";
 import {
   isOwnedStoragePhotoUrl,
   returnItemsSchema,
 } from "@/lib/domain/validation";
-import { EmailSendError, sendEmail } from "@/lib/email/adapter";
+import {
+  EmailSendError,
+  getEmailDeliveryStatus,
+  sendEmail,
+} from "@/lib/email/adapter";
 import {
   buildDamagedItemPicAlertEmail,
   buildReturnReceiptEmail,
@@ -258,131 +263,147 @@ export async function POST(
     );
   }
 
-  let loanCode: string | null = null;
+  invalidateCatalogCache();
+
+  const emailStatus = getEmailDeliveryStatus();
+  const { picEmail } = getServerEnv();
+  const loanCode: string | null = null;
   let emailWarning = false;
   let emailSkipped = false;
   let picAlertWarning = false;
   let picAlertSkipped = false;
 
-  try {
-    const { data: loanRow, error: loanLookupError } = await supabase
-      .from("loans")
-      .select("loan_code")
-      .eq("id", parsed.data.loanId)
-      .maybeSingle();
-
-    if (
-      loanLookupError ||
-      !loanRow ||
-      typeof (loanRow as { loan_code?: unknown }).loan_code !== "string" ||
-      !(loanRow as { loan_code: string }).loan_code.trim()
-    ) {
-      console.error(
-        "[loans/return] Failed to load loan_code for return email:",
-        loanLookupError?.code ?? "missing_row",
-      );
-      emailWarning = true;
-      if (rpcData.has_damaged) {
-        picAlertWarning = true;
-      }
-    } else {
-      loanCode = (loanRow as { loan_code: string }).loan_code.trim();
-      const borrowerName =
-        student.profile.full_name.trim() ||
-        student.profile.nim.trim().toUpperCase() ||
-        student.email;
-
-      const receiptItems: EmailReturnItem[] = rpcData.returned_items.map((item) => ({
-        name: item.item_name,
-        quantity: item.quantity,
-        condition: item.condition,
-        notes: item.notes,
-        photoUrl: sanitizeHttpUrl(item.photo_url),
-      }));
-
-      try {
-        const receiptTemplate = buildReturnReceiptEmail({
-          borrowerName,
-          nim: student.profile.nim,
-          loanCode,
-          items: receiptItems,
-          loanCompleted: rpcData.loan_status === "completed",
-        });
-
-        const receiptResult = await sendEmail({
-          to: [{ email: student.email, name: borrowerName }],
-          subject: receiptTemplate.subject,
-          htmlContent: receiptTemplate.htmlContent,
-          textContent: receiptTemplate.textContent,
-        });
-        if (receiptResult.skipped) {
-          emailWarning = true;
-          emailSkipped = true;
-        }
-      } catch (error) {
-        console.error(
-          "[loans/return] Return receipt email failed:",
-          formatSafeErrorTag(error),
-        );
-        emailWarning = true;
-      }
-
-      if (rpcData.has_damaged) {
-        const damagedItems: EmailDamagedItem[] = rpcData.returned_items
-          .filter((item) => item.condition === "damaged")
-          .map((item) => ({
-            name: item.item_name,
-            quantity: item.quantity,
-            notes: item.notes?.trim() ?? "",
-            photoUrl: sanitizeHttpUrl(item.photo_url),
-          }));
-
-        const { picEmail } = getServerEnv();
-        if (!picEmail) {
-          console.warn(
-            "[loans/return] PIC_EMAIL belum diatur; laporan kerusakan tidak dapat dikirim ke PIC.",
-          );
-          picAlertWarning = true;
-        } else if (damagedItems.length > 0) {
-          try {
-            const picTemplate = buildDamagedItemPicAlertEmail({
-              borrowerName,
-              nim: student.profile.nim,
-              borrowerEmail: student.email,
-              loanCode,
-              items: damagedItems,
-            });
-
-            const picResult = await sendEmail({
-              to: [{ email: picEmail, name: "PIC pinjam.in" }],
-              subject: picTemplate.subject,
-              htmlContent: picTemplate.htmlContent,
-              textContent: picTemplate.textContent,
-              replyTo: { email: student.email, name: borrowerName },
-            });
-            if (picResult.skipped) {
-              picAlertWarning = true;
-              picAlertSkipped = true;
-            }
-          } catch (error) {
-            console.error(
-              "[loans/return] PIC damage alert email failed:",
-              formatSafeErrorTag(error),
-            );
-            picAlertWarning = true;
-          }
-        }
-      }
-    }
-  } catch (error) {
-    console.error(
-      "[loans/return] Post-return notification error:",
-      formatSafeErrorTag(error),
-    );
+  if (!emailStatus.configured) {
     emailWarning = true;
+    emailSkipped = emailStatus.skipped;
     if (rpcData.has_damaged) {
       picAlertWarning = true;
+      picAlertSkipped = emailStatus.skipped;
     }
+  } else {
+    if (rpcData.has_damaged && !picEmail) {
+      console.warn(
+        "[loans/return] PIC_EMAIL belum diatur; laporan kerusakan tidak dapat dikirim ke PIC.",
+      );
+      picAlertWarning = true;
+    }
+
+    const loanId = parsed.data.loanId;
+    const borrowerEmail = student.email;
+    const borrowerNim = student.profile.nim;
+    const borrowerName =
+      student.profile.full_name.trim() ||
+      student.profile.nim.trim().toUpperCase() ||
+      student.email;
+    const returnedItems = rpcData.returned_items;
+    const loanCompleted = rpcData.loan_status === "completed";
+    const hasDamaged = rpcData.has_damaged;
+
+    after(async () => {
+      try {
+        const { data: loanRow, error: loanLookupError } = await supabase
+          .from("loans")
+          .select("loan_code")
+          .eq("id", loanId)
+          .maybeSingle();
+
+        if (
+          loanLookupError ||
+          !loanRow ||
+          typeof (loanRow as { loan_code?: unknown }).loan_code !== "string" ||
+          !(loanRow as { loan_code: string }).loan_code.trim()
+        ) {
+          console.error(
+            "[loans/return] Failed to load loan_code for return email:",
+            loanLookupError?.code ?? "missing_row",
+          );
+          return;
+        }
+
+        const resolvedLoanCode = (loanRow as { loan_code: string }).loan_code.trim();
+
+        const receiptItems: EmailReturnItem[] = returnedItems.map((item) => ({
+          name: item.item_name,
+          quantity: item.quantity,
+          condition: item.condition,
+          notes: item.notes,
+          photoUrl: sanitizeHttpUrl(item.photo_url),
+        }));
+
+        const tasks: Array<Promise<void>> = [
+          (async () => {
+            try {
+              const receiptTemplate = buildReturnReceiptEmail({
+                borrowerName,
+                nim: borrowerNim,
+                loanCode: resolvedLoanCode,
+                items: receiptItems,
+                loanCompleted,
+              });
+
+              await sendEmail({
+                to: [{ email: borrowerEmail, name: borrowerName }],
+                subject: receiptTemplate.subject,
+                htmlContent: receiptTemplate.htmlContent,
+                textContent: receiptTemplate.textContent,
+              });
+            } catch (error) {
+              console.error(
+                "[loans/return] Return receipt email failed:",
+                formatSafeErrorTag(error),
+              );
+            }
+          })(),
+        ];
+
+        if (hasDamaged && picEmail) {
+          const damagedItems: EmailDamagedItem[] = returnedItems
+            .filter((item) => item.condition === "damaged")
+            .map((item) => ({
+              name: item.item_name,
+              quantity: item.quantity,
+              notes: item.notes?.trim() ?? "",
+              photoUrl: sanitizeHttpUrl(item.photo_url),
+            }));
+
+          if (damagedItems.length > 0) {
+            tasks.push(
+              (async () => {
+                try {
+                  const picTemplate = buildDamagedItemPicAlertEmail({
+                    borrowerName,
+                    nim: borrowerNim,
+                    borrowerEmail,
+                    loanCode: resolvedLoanCode,
+                    items: damagedItems,
+                  });
+
+                  await sendEmail({
+                    to: [{ email: picEmail, name: "PIC pinjam.in" }],
+                    subject: picTemplate.subject,
+                    htmlContent: picTemplate.htmlContent,
+                    textContent: picTemplate.textContent,
+                    replyTo: { email: borrowerEmail, name: borrowerName },
+                  });
+                } catch (error) {
+                  console.error(
+                    "[loans/return] PIC damage alert email failed:",
+                    formatSafeErrorTag(error),
+                  );
+                }
+              })(),
+            );
+          }
+        }
+
+        await Promise.allSettled(tasks);
+      } catch (error) {
+        console.error(
+          "[loans/return] Post-return notification error:",
+          formatSafeErrorTag(error),
+        );
+      }
+    });
   }
 
   const responseBody: {

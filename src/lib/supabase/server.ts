@@ -92,6 +92,17 @@ export function createRouteSupabaseClient(request: NextRequest) {
   return { supabase, applyCookies };
 }
 
+export function createPublicSupabaseClient() {
+  const { supabaseUrl, supabasePublishableKey } = getRequiredPublicSupabaseConfig();
+
+  return createClient(supabaseUrl, supabasePublishableKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  });
+}
+
 export function createServiceRoleClient() {
   const { supabaseUrl } = publicEnv;
   const { supabaseServiceRoleKey } = getServerEnv();

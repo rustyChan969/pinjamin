@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { m } from "motion/react";
 import {
@@ -119,7 +119,7 @@ export interface ItemCardProps {
   onDecrement: (itemId: string) => void;
 }
 
-export function ItemCard({
+export const ItemCard = memo(function ItemCard({
   item,
   viewMode,
   quantityInCart,
@@ -422,4 +422,4 @@ export function ItemCard({
       <div className="mt-3 pt-0.5">{actionControl}</div>
     </m.article>
   );
-}
+});

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentStudent } from "@/lib/auth/session";
+import { invalidateCatalogCache } from "@/lib/catalog/cache";
 import { publicEnv } from "@/lib/config/env";
 import {
   donateItemSchema,
@@ -192,6 +193,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       500,
     );
   }
+
+  invalidateCatalogCache();
 
   return jsonNoStore({ item: createdItem as Item }, 201);
 }

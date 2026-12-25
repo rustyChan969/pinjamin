@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { CatalogView } from "@/components/catalog/CatalogView";
-import { AppShell } from "@/components/layout/AppShell";
-import { getCurrentStudent } from "@/lib/auth/session";
+import { NavBadgeSync } from "@/components/layout/NavBadgeProvider";
+import { getVerifiedClaims } from "@/lib/auth/session";
+import { getPublishedCatalogItems } from "@/lib/catalog/cache";
 import { publicEnv } from "@/lib/config/env";
 import { getWibDateString } from "@/lib/domain/dates";
+import { isValidEmail } from "@/lib/domain/validation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import type { Item } from "@/types/database";
+import type { Item, Profile } from "@/types/database";
 
 export const dynamic = "force-dynamic";
 
@@ -53,41 +55,62 @@ export default async function HomePage() {
       "Layanan katalog sementara belum tersedia. Coba muat ulang halaman atau hubungi pengelola.";
   } else {
     try {
-      const supabase = await createServerSupabaseClient();
+      // Local ES256 JWT verification (0 ms) so catalog, profile, and open loans run in 1 parallel batch.
+      const claims = await getVerifiedClaims().catch((sessionError) => {
+        console.error(
+          "Failed to resolve student session on catalog page:",
+          sessionError,
+        );
+        return null;
+      });
 
-      const { data: itemsData, error: itemsError } = await supabase
-        .from("items")
-        .select(
-          "id, name, category, description, condition, photo_url, quantity_total, quantity_available, quantity_quarantined, donor_id, status, location_label, locker_slot_code, created_at",
-        )
-        .eq("status", "published")
-        .order("created_at", { ascending: false });
+      if (claims) {
+        const supabase = await createServerSupabaseClient();
+        const [catalogResult, profileResult, openLoansResult] =
+          await Promise.all([
+            getPublishedCatalogItems(),
+            supabase
+              .from("profiles")
+              .select("id, email, nim, full_name, role, created_at")
+              .eq("id", claims.userId)
+              .maybeSingle(),
+            supabase
+              .from("loans")
+              .select("id, due_date, loan_items(quantity, return_status)")
+              .eq("borrower_id", claims.userId)
+              .in("status", ["active", "partially_returned"]),
+          ]);
 
-      if (itemsError) {
-        console.error("Failed to fetch published catalog items:", itemsError.code, itemsError.message);
-        catalogError = mapCatalogQueryError(itemsError.code);
-      } else {
-        initialItems = (itemsData ?? []) as Item[];
-      }
+        if (catalogResult.errorCode || catalogResult.errorMessage) {
+          console.error(
+            "Failed to fetch published catalog items:",
+            catalogResult.errorCode,
+            catalogResult.errorMessage,
+          );
+          catalogError = mapCatalogQueryError(catalogResult.errorCode);
+        } else {
+          initialItems = catalogResult.items;
+        }
 
-      try {
-        const student = await getCurrentStudent();
-        if (student) {
+        const profile = profileResult.data as Profile | null;
+        if (
+          !profileResult.error &&
+          profile &&
+          isValidEmail(profile.email)
+        ) {
           isAuthenticated = true;
-          studentEmail = student.email;
-          studentNim = student.profile.nim;
-          studentFullName = student.profile.full_name;
+          studentEmail = claims.email;
+          studentNim = profile.nim;
+          studentFullName = profile.full_name;
 
-          const { data: openLoansData, error: loansError } = await supabase
-            .from("loans")
-            .select("id, due_date, loan_items(quantity, return_status)")
-            .eq("borrower_id", student.userId)
-            .in("status", ["active", "partially_returned"]);
-
-          if (loansError) {
-            console.error("Failed to fetch active student loans:", loansError.code, loansError.message);
-          } else if (openLoansData) {
-            const openLoans = openLoansData as OpenLoanRow[];
+          if (openLoansResult.error) {
+            console.error(
+              "Failed to fetch active student loans:",
+              openLoansResult.error.code,
+              openLoansResult.error.message,
+            );
+          } else if (openLoansResult.data) {
+            const openLoans = openLoansResult.data as OpenLoanRow[];
             const todayWib = getWibDateString();
 
             activeLoansCount = openLoans.length;
@@ -103,8 +126,18 @@ export default async function HomePage() {
             }, 0);
           }
         }
-      } catch (sessionError) {
-        console.error("Failed to resolve student session on catalog page:", sessionError);
+      } else {
+        const catalogResult = await getPublishedCatalogItems();
+        if (catalogResult.errorCode || catalogResult.errorMessage) {
+          console.error(
+            "Failed to fetch published catalog items:",
+            catalogResult.errorCode,
+            catalogResult.errorMessage,
+          );
+          catalogError = mapCatalogQueryError(catalogResult.errorCode);
+        } else {
+          initialItems = catalogResult.items;
+        }
       }
     } catch (error) {
       console.error("Unexpected catalog server error:", error);
@@ -114,7 +147,11 @@ export default async function HomePage() {
   }
 
   return (
-    <AppShell activeLoansCount={activeLoansCount} hasOverdue={hasOverdue}>
+    <>
+      <NavBadgeSync
+        activeLoansCount={activeLoansCount}
+        hasOverdue={hasOverdue}
+      />
       <CatalogView
         initialItems={initialItems}
         isAuthenticated={isAuthenticated}
@@ -126,6 +163,6 @@ export default async function HomePage() {
         catalogError={catalogError}
         rackLocation={rackLocation}
       />
-    </AppShell>
+    </>
   );
 }

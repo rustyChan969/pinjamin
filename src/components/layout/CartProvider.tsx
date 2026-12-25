@@ -91,7 +91,7 @@ interface ResetFilterOptions {
   includeSearch?: boolean;
 }
 
-interface CartContextValue {
+export interface CartStateContextValue {
   items: Record<string, CartEntry>;
   entries: CartEntry[];
   totalUnits: number;
@@ -112,6 +112,11 @@ interface CartContextValue {
     pruneMissing?: boolean,
   ) => void;
   clearError: () => void;
+  isHydrated: boolean;
+  cartHydrated: boolean;
+}
+
+export interface CatalogFilterContextValue {
   viewMode: CatalogViewMode;
   setViewMode: (mode: CatalogViewMode) => void;
   searchQuery: string;
@@ -125,11 +130,14 @@ interface CartContextValue {
   hasActiveFilters: boolean;
   hasOverlayFilters: boolean;
   resetFilters: (options?: ResetFilterOptions) => void;
-  isHydrated: boolean;
-  cartHydrated: boolean;
 }
 
-const CartContext = createContext<CartContextValue | null>(null);
+export type CartContextValue = CartStateContextValue & CatalogFilterContextValue;
+
+const CartStateContext = createContext<CartStateContextValue | null>(null);
+const CatalogFilterContext = createContext<CatalogFilterContextValue | null>(
+  null,
+);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(cartReducer, initialCartState);
@@ -272,7 +280,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const hasOverlayFilters = onlyAvailable || sortBy !== "newest";
   const hasActiveFilters = selectedCategory !== "Semua" || hasOverlayFilters;
 
-  const value = useMemo<CartContextValue>(
+  const cartValue = useMemo<CartStateContextValue>(
     () => ({
       items: state.items,
       entries,
@@ -294,19 +302,6 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       clearCart,
       syncStock,
       clearError,
-      viewMode,
-      setViewMode,
-      searchQuery,
-      setSearchQuery,
-      selectedCategory,
-      setSelectedCategory,
-      onlyAvailable,
-      setOnlyAvailable,
-      sortBy,
-      setSortBy,
-      hasActiveFilters,
-      hasOverlayFilters,
-      resetFilters,
       isHydrated,
       cartHydrated: state.hydrated,
     }),
@@ -330,6 +325,27 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       clearCart,
       syncStock,
       clearError,
+      isHydrated,
+    ],
+  );
+
+  const filterValue = useMemo<CatalogFilterContextValue>(
+    () => ({
+      viewMode,
+      setViewMode,
+      searchQuery,
+      setSearchQuery,
+      selectedCategory,
+      setSelectedCategory,
+      onlyAvailable,
+      setOnlyAvailable,
+      sortBy,
+      setSortBy,
+      hasActiveFilters,
+      hasOverlayFilters,
+      resetFilters,
+    }),
+    [
       viewMode,
       setViewMode,
       searchQuery,
@@ -339,17 +355,36 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       hasActiveFilters,
       hasOverlayFilters,
       resetFilters,
-      isHydrated,
     ],
   );
 
-  return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
+  return (
+    <CartStateContext.Provider value={cartValue}>
+      <CatalogFilterContext.Provider value={filterValue}>
+        {children}
+      </CatalogFilterContext.Provider>
+    </CartStateContext.Provider>
+  );
+}
+
+export function useCartState(): CartStateContextValue {
+  const ctx = useContext(CartStateContext);
+  if (!ctx) {
+    throw new Error("useCartState must be used within CartProvider");
+  }
+  return ctx;
+}
+
+export function useCatalogFilters(): CatalogFilterContextValue {
+  const ctx = useContext(CatalogFilterContext);
+  if (!ctx) {
+    throw new Error("useCatalogFilters must be used within CartProvider");
+  }
+  return ctx;
 }
 
 export function useCart(): CartContextValue {
-  const ctx = useContext(CartContext);
-  if (!ctx) {
-    throw new Error("useCart must be used within CartProvider");
-  }
-  return ctx;
+  const cart = useCartState();
+  const filters = useCatalogFilters();
+  return useMemo(() => ({ ...cart, ...filters }), [cart, filters]);
 }

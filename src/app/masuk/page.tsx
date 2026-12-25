@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LoginCard } from "@/components/auth/LoginCard";
-import { AppShell } from "@/components/layout/AppShell";
-import { getCurrentStudent } from "@/lib/auth/session";
+import { getCurrentStudentRead } from "@/lib/auth/session";
 import { publicEnv } from "@/lib/config/env";
 import { sanitizeNextPath } from "@/lib/domain/validation";
 
@@ -43,7 +42,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   let isAuthenticated = false;
   if (hasSupabaseConfig) {
     try {
-      const student = await getCurrentStudent();
+      const student = await getCurrentStudentRead();
       isAuthenticated = student !== null;
     } catch (error) {
       console.error(
@@ -58,16 +57,14 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   }
 
   return (
-    <AppShell>
-      <div className="flex flex-col items-center py-4 sm:py-8">
-        <LoginCard nextPath={safeNext} initialError={initialError} />
-        <Link
-          href="/"
-          className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-xl px-4 text-sm font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink-primary"
-        >
-          Kembali ke katalog
-        </Link>
-      </div>
-    </AppShell>
+    <div className="flex flex-col items-center py-4 sm:py-8">
+      <LoginCard nextPath={safeNext} initialError={initialError} />
+      <Link
+        href="/"
+        className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-xl px-4 text-sm font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink-primary"
+      >
+        Kembali ke katalog
+      </Link>
+    </div>
   );
 }

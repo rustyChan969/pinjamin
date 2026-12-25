@@ -13,7 +13,8 @@ import {
   SearchIcon,
   SortIcon,
 } from "@/components/icons";
-import { useCart } from "@/components/layout/CartProvider";
+import { useCatalogFilters } from "@/components/layout/CartProvider";
+import { useNavBadge } from "@/components/layout/NavBadgeProvider";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -52,11 +53,14 @@ const SORT_OPTIONS: ReadonlyArray<{
 ];
 
 export function TopNav({
-  activeLoansCount = 0,
-  hasOverdue = false,
+  activeLoansCount: propLoansCount,
+  hasOverdue: propHasOverdue,
 }: TopNavProps) {
   const pathname = usePathname();
   const isCatalogRoute = pathname === "/";
+  const navBadge = useNavBadge();
+  const activeLoansCount = propLoansCount ?? navBadge.activeLoansCount;
+  const hasOverdue = propHasOverdue ?? navBadge.hasOverdue;
 
   const {
     searchQuery,
@@ -66,7 +70,7 @@ export function TopNav({
     sortBy,
     setSortBy,
     hasOverlayFilters,
-  } = useCart();
+  } = useCatalogFilters();
 
   const [rawFilterOpen, setRawFilterOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement>(null);

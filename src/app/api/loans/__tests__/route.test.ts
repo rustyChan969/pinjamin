@@ -1,6 +1,25 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const scheduledAfterTasks: Array<() => Promise<unknown> | unknown> = [];
+
+vi.mock("next/server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next/server")>();
+  return {
+    ...actual,
+    after: (callback: () => Promise<unknown> | unknown) => {
+      scheduledAfterTasks.push(callback);
+    },
+  };
+});
+
+async function flushAfterTasks() {
+  const pending = scheduledAfterTasks.splice(0, scheduledAfterTasks.length);
+  for (const task of pending) {
+    await task();
+  }
+}
+
 const mockGetCurrentStudent = vi.fn();
 const mockRpc = vi.fn();
 const mockLoanItemsEq = vi.fn();
@@ -11,6 +30,7 @@ const mockCreateServerSupabaseClient = vi.fn(async () => ({
   from: mockFrom,
 }));
 const mockSendEmail = vi.fn();
+const mockGetEmailDeliveryStatus = vi.fn();
 
 vi.mock("@/lib/auth/session", () => ({
   getCurrentStudent: () => mockGetCurrentStudent(),
@@ -24,6 +44,7 @@ vi.mock("@/lib/email/adapter", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/email/adapter")>();
   return {
     ...actual,
+    getEmailDeliveryStatus: () => mockGetEmailDeliveryStatus(),
     sendEmail: (...args: unknown[]) => mockSendEmail(...args),
   };
 });
@@ -58,11 +79,16 @@ function makeLoanRequest(body: unknown): NextRequest {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  scheduledAfterTasks.length = 0;
   vi.useFakeTimers();
   // 2026-12-24 15:00 WIB
   vi.setSystemTime(new Date("2026-12-24T08:00:00Z"));
 
   mockGetCurrentStudent.mockResolvedValue(TEST_STUDENT);
+  mockGetEmailDeliveryStatus.mockReturnValue({
+    configured: true,
+    skipped: false,
+  });
   mockRpc.mockResolvedValue({
     data: {
       loan_id: TEST_LOAN_ID,
@@ -262,7 +288,7 @@ describe("POST /api/loans", () => {
     expect(mockSendEmail).not.toHaveBeenCalled();
   });
 
-  it("creates loan with snake_case RPC params, sends confirmation email, and returns 201", async () => {
+  it("creates loan with snake_case RPC params, schedules confirmation email in after(), and returns 201 immediately", async () => {
     mockLoanItemsEq.mockResolvedValue({
       data: [
         {
@@ -309,6 +335,11 @@ describe("POST /api/loans", () => {
       p_notes: "Untuk kegiatan uji",
       p_full_name: "Nama Baru Uji",
     });
+    // Email lookup and send are deferred to after() so the 201 response is non-blocking.
+    expect(mockSendEmail).not.toHaveBeenCalled();
+
+    await flushAfterTasks();
+
     expect(mockFrom).toHaveBeenCalledWith("loan_items");
     expect(mockLoanItemsEq).toHaveBeenCalledWith("loan_id", TEST_LOAN_ID);
     expect(mockSendEmail).toHaveBeenCalledTimes(1);
@@ -328,7 +359,7 @@ describe("POST /api/loans", () => {
     expect(emailCall.textContent).toContain("MAHASISWA.UJI");
   });
 
-  it("still returns 201 with emailWarning: true and logs without PII when sendEmail fails", async () => {
+  it("still returns 201 and logs without PII when background sendEmail fails", async () => {
     const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     mockSendEmail.mockRejectedValue(new EmailSendError("Brevo down", 502));
 
@@ -347,18 +378,20 @@ describe("POST /api/loans", () => {
       loanCode: "PJM-ABCD",
       dueDate: "2026-12-26",
       borrowedAt: "2026-12-24T08:00:00.000Z",
-      emailWarning: true,
     });
 
+    await flushAfterTasks();
+
     const logged = consoleErrorSpy.mock.calls.flat().join(" ");
+    expect(logged).toContain("EmailSendError:502");
     expect(logged).not.toContain(TEST_STUDENT.email);
     expect(logged).not.toContain(TEST_STUDENT.profile.full_name);
     expect(logged).not.toContain(TEST_STUDENT.profile.nim);
   });
 
-  it("still returns 201 with emailWarning: true and emailSkipped: true when sendEmail is skipped", async () => {
-    mockSendEmail.mockResolvedValue({
-      messageId: "dev-skipped",
+  it("returns 201 with emailWarning: true and emailSkipped: true synchronously when email delivery is skipped", async () => {
+    mockGetEmailDeliveryStatus.mockReturnValue({
+      configured: false,
       skipped: true,
     });
 
@@ -380,9 +413,10 @@ describe("POST /api/loans", () => {
       emailWarning: true,
       emailSkipped: true,
     });
+    expect(scheduledAfterTasks).toHaveLength(0);
   });
 
-  it("still returns 201 with emailWarning: true when fetching loan_items fails", async () => {
+  it("still returns 201 and logs without PII when fetching loan_items fails in background", async () => {
     const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     mockLoanItemsEq.mockResolvedValue({
       data: null,
@@ -398,11 +432,14 @@ describe("POST /api/loans", () => {
     const json = await response.json();
 
     expect(response.status).toBe(201);
-    expect(json.emailWarning).toBe(true);
     expect(json.loanCode).toBe("PJM-ABCD");
+
+    await flushAfterTasks();
+
     expect(mockSendEmail).not.toHaveBeenCalled();
 
     const logged = consoleErrorSpy.mock.calls.flat().join(" ");
+    expect(logged).toContain("PGRST500");
     expect(logged).not.toContain(TEST_STUDENT.email);
   });
 

@@ -5,7 +5,11 @@ import { publicEnv } from "@/lib/config/env";
 export async function updateSession(request: NextRequest) {
   const { supabaseUrl, supabasePublishableKey } = publicEnv;
 
-  if (!supabaseUrl || !supabasePublishableKey) {
+  if (
+    !supabaseUrl ||
+    !supabasePublishableKey ||
+    request.headers.get("next-router-prefetch") === "1"
+  ) {
     return NextResponse.next({ request });
   }
 
@@ -48,7 +52,8 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  await supabase.auth.getUser();
+  // Verifies ES256 JWT locally via cached JWKS (0 ms) and refreshes near-expiry tokens.
+  await supabase.auth.getClaims();
 
   return supabaseResponse;
 }

@@ -25,6 +25,7 @@ import {
   EmptyLoansIllustration,
   ReturnSuccessIllustration,
 } from "@/components/illustrations/EditorialIllustrations";
+import { useNavBadge } from "@/components/layout/NavBadgeProvider";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CopyCodeCard } from "@/components/ui/copy-code-card";
@@ -312,6 +313,7 @@ export function ReturnManager({
   initialNowMs,
 }: ReturnManagerProps) {
   const router = useRouter();
+  const { setNavBadge } = useNavBadge();
   const [loans, setLoans] = useState<OpenLoanWithItems[]>(initialLoans);
   const [syncedInitialLoans, setSyncedInitialLoans] =
     useState<OpenLoanWithItems[]>(initialLoans);
@@ -319,6 +321,13 @@ export function ReturnManager({
     setSyncedInitialLoans(initialLoans);
     setLoans(initialLoans);
   }
+
+  useEffect(() => {
+    setNavBadge({
+      activeLoansCount: loans.length,
+      hasOverdue: loans.some((loan) => loan.due_date < todayWib),
+    });
+  }, [loans, todayWib, setNavBadge]);
   const [step, setStep] = useState<ReturnStep>("list");
   const [selectedLoanId, setSelectedLoanId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, ItemDraft>>({});
@@ -1523,7 +1532,7 @@ export function ReturnManager({
               </div>
             ) : (
               <div className="rounded-xl bg-status-ok-bg p-3.5 text-xs leading-relaxed text-status-ok-text">
-                Tanda terima pengembalian sudah dikirim ke email akunmu.
+                Tanda terima pengembalian sedang dikirim ke email akunmu.
               </div>
             )}
 
@@ -1536,7 +1545,7 @@ export function ReturnManager({
                 </div>
               ) : (
                 <div className="rounded-xl bg-blue-soft p-3.5 text-xs leading-relaxed text-primary">
-                  Laporan kendala dan foto bukti (jika ada) sudah diteruskan ke
+                  Laporan kendala dan foto bukti (jika ada) sedang diteruskan ke
                   PIC untuk pemeriksaan.
                 </div>
               ))}

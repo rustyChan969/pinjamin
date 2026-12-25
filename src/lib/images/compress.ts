@@ -1,5 +1,3 @@
-import imageCompression from "browser-image-compression";
-
 export const ALLOWED_IMAGE_MIME_TYPES = [
   "image/jpeg",
   "image/png",
@@ -28,6 +26,9 @@ export async function compressImageFile(file: File): Promise<File> {
     throw new Error("File foto kosong. Pilih foto lain yang valid.");
   }
 
+  const { default: imageCompression } = await import(
+    "browser-image-compression"
+  );
   const compressed: File | Blob = await imageCompression(
     file,
     COMPRESSION_OPTIONS,

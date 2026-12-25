@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Plus_Jakarta_Sans } from "next/font/google";
+import { AppShell } from "@/components/layout/AppShell";
 import { CartProvider } from "@/components/layout/CartProvider";
 import { MotionProvider } from "@/components/layout/MotionProvider";
+import { NavBadgeProvider } from "@/components/layout/NavBadgeProvider";
 import { SwRegister } from "@/components/pwa/SwRegister";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
@@ -58,8 +60,10 @@ export default function RootLayout({
       <body className="min-h-dvh bg-bg-canvas font-sans text-ink-primary antialiased">
         <MotionProvider>
           <CartProvider>
-            {children}
-            <Toaster position="top-center" />
+            <NavBadgeProvider>
+              <AppShell>{children}</AppShell>
+              <Toaster position="top-center" />
+            </NavBadgeProvider>
           </CartProvider>
         </MotionProvider>
         <SwRegister />

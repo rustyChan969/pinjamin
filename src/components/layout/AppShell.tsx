@@ -11,8 +11,8 @@ export interface AppShellProps {
 
 export function AppShell({
   children,
-  activeLoansCount = 0,
-  hasOverdue = false,
+  activeLoansCount,
+  hasOverdue,
   className,
 }: AppShellProps) {
   return (

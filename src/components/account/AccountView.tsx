@@ -16,6 +16,7 @@ import {
   SpinnerIcon,
 } from "@/components/icons";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { useNavBadge } from "@/components/layout/NavBadgeProvider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -198,6 +199,7 @@ export function AccountView({
   picEmail,
 }: AccountViewProps) {
   const router = useRouter();
+  const { resetNavBadge } = useNavBadge();
   const fullNameInputId = useId();
   const fullNameHintId = useId();
   const profileHeadingId = useId();
@@ -299,6 +301,7 @@ export function AccountView({
           return;
         }
       }
+      resetNavBadge();
       router.push("/");
       router.refresh();
     } catch {
@@ -308,6 +311,7 @@ export function AccountView({
             scope: "local",
           });
           if (!localError) {
+            resetNavBadge();
             router.push("/");
             router.refresh();
             return;

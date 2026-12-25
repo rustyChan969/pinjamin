@@ -19,7 +19,7 @@ import {
   TrashIcon,
 } from "@/components/icons";
 import { BorrowSuccessIllustration } from "@/components/illustrations/EditorialIllustrations";
-import { useCart } from "@/components/layout/CartProvider";
+import { useCartState } from "@/components/layout/CartProvider";
 import { Button } from "@/components/ui/button";
 import { CopyCodeCard } from "@/components/ui/copy-code-card";
 import { Input } from "@/components/ui/input";
@@ -163,7 +163,7 @@ export function BorrowCheckoutSheet({
     decrementItem,
     removeItem,
     clearCart,
-  } = useCart();
+  } = useCartState();
 
   const initialTodayWib = getWibDateString();
   const [step, setStep] = useState<CheckoutStep>("form");
@@ -1084,7 +1084,7 @@ export function BorrowCheckoutSheet({
               ) : (
                 studentEmail && (
                   <p className="text-center text-xs text-ink-secondary">
-                    Konfirmasi peminjaman telah dikirim ke{" "}
+                    Konfirmasi peminjaman sedang dikirim ke{" "}
                     <span className="font-semibold text-ink-primary">
                       {studentEmail}
                     </span>

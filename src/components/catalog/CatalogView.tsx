@@ -1,13 +1,28 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { m } from "motion/react";
-import { BorrowCheckoutSheet } from "@/components/borrow/BorrowCheckoutSheet";
 import { FloatingCartBar } from "@/components/catalog/FloatingCartBar";
 import { ItemCard } from "@/components/catalog/ItemCard";
 import { ItemDetailSheet } from "@/components/catalog/ItemDetailSheet";
+
+const BorrowCheckoutSheet = dynamic(
+  () =>
+    import("@/components/borrow/BorrowCheckoutSheet").then(
+      (mod) => mod.BorrowCheckoutSheet,
+    ),
+  { ssr: false },
+);
 import {
   buildStockSnapshotMap,
   countAvailableItems,
@@ -215,15 +230,18 @@ export function CatalogView({
   const trimmedQuery = searchQuery.trim();
   const showActiveChips = hasOverlayFilters || trimmedQuery.length > 0;
 
-  const handleAdd = (item: Item) => {
-    addItem({
-      itemId: item.id,
-      name: item.name,
-      category: item.category,
-      photoUrl: item.photo_url,
-      quantityAvailable: item.quantity_available,
-    });
-  };
+  const handleAdd = useCallback(
+    (item: Item) => {
+      addItem({
+        itemId: item.id,
+        name: item.name,
+        category: item.category,
+        photoUrl: item.photo_url,
+        quantityAvailable: item.quantity_available,
+      });
+    },
+    [addItem],
+  );
 
   const handleRetry = () => {
     startRefresh(() => {
@@ -528,20 +546,20 @@ export function CatalogView({
         </section>
       )}
 
-      <ItemDetailSheet
-        item={selectedItem}
-        open={selectedItem !== null}
-        onOpenChange={handleDetailOpenChange}
-        quantityInCart={
-          selectedItem ? (cartItems[selectedItem.id]?.quantity ?? 0) : 0
-        }
-        remainingQuota={remainingQuota}
-        activeBorrowedUnits={activeBorrowedUnits}
-        rackLocation={rackLocation}
-        lastError={lastError}
-        onAdd={handleAdd}
-        onDecrement={decrementItem}
-      />
+      {selectedItem !== null && (
+        <ItemDetailSheet
+          item={selectedItem}
+          open={true}
+          onOpenChange={handleDetailOpenChange}
+          quantityInCart={cartItems[selectedItem.id]?.quantity ?? 0}
+          remainingQuota={remainingQuota}
+          activeBorrowedUnits={activeBorrowedUnits}
+          rackLocation={rackLocation}
+          lastError={lastError}
+          onAdd={handleAdd}
+          onDecrement={decrementItem}
+        />
+      )}
 
       <FloatingCartBar
         totalUnits={totalUnits}
@@ -553,15 +571,17 @@ export function CatalogView({
         onCheckout={handleCheckoutClick}
       />
 
-      <BorrowCheckoutSheet
-        open={checkoutSheetOpen}
-        onOpenChange={setCheckoutSheetOpen}
-        studentEmail={studentEmail}
-        studentNim={studentNim}
-        studentFullName={studentFullName}
-        hasOverdue={hasOverdue}
-        rackLocation={rackLocation}
-      />
+      {checkoutSheetOpen && (
+        <BorrowCheckoutSheet
+          open={checkoutSheetOpen}
+          onOpenChange={setCheckoutSheetOpen}
+          studentEmail={studentEmail}
+          studentNim={studentNim}
+          studentFullName={studentFullName}
+          hasOverdue={hasOverdue}
+          rackLocation={rackLocation}
+        />
+      )}
     </div>
   );
 }

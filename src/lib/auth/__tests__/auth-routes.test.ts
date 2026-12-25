@@ -18,6 +18,7 @@ const mockAuth = {
   exchangeCodeForSession: vi.fn(),
   signOut: vi.fn(),
   getUser: vi.fn(),
+  getClaims: vi.fn(),
   getSession: vi.fn(),
 };
 
@@ -81,7 +82,11 @@ vi.mock("next/headers", () => ({
 
 import { POST as otpPost } from "@/app/api/auth/otp/route";
 import { GET as callbackGet } from "@/app/auth/callback/route";
-import { getCurrentStudent } from "@/lib/auth/session";
+import {
+  getCurrentStudent,
+  getCurrentStudentRead,
+  getVerifiedClaims,
+} from "@/lib/auth/session";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { updateSession } from "@/lib/supabase/proxy";
 import {
@@ -651,18 +656,80 @@ describe("getCurrentStudent", () => {
   });
 });
 
+describe("getVerifiedClaims and getCurrentStudentRead", () => {
+  it("verifies JWT claims locally via auth.getClaims() without calling auth.getUser()", async () => {
+    mockAuth.getClaims.mockResolvedValue({
+      data: {
+        claims: {
+          sub: "user-fast-1",
+          email: "Mahasiswa@Gmail.com",
+        },
+      },
+      error: null,
+    });
+
+    const claims = await getVerifiedClaims();
+
+    expect(claims).toEqual({
+      userId: "user-fast-1",
+      email: "mahasiswa@gmail.com",
+    });
+    expect(mockAuth.getClaims).toHaveBeenCalledTimes(1);
+    expect(mockAuth.getUser).not.toHaveBeenCalled();
+  });
+
+  it("loads profile via getCurrentStudentRead using auth.getClaims()", async () => {
+    const profile = {
+      id: "user-fast-2",
+      email: "l200250268@student.ums.ac.id",
+      nim: "l200250268",
+      full_name: "Mahasiswa Cepat",
+      role: "student" as const,
+      created_at: "2026-12-24T00:00:00Z",
+    };
+    mockAuth.getClaims.mockResolvedValue({
+      data: {
+        claims: {
+          sub: "user-fast-2",
+          email: "L200250268@Student.UMS.ac.id",
+        },
+      },
+      error: null,
+    });
+    mockMaybeSingle.mockResolvedValue({ data: profile, error: null });
+
+    const student = await getCurrentStudentRead();
+
+    expect(mockAuth.getClaims).toHaveBeenCalledTimes(1);
+    expect(mockAuth.getUser).not.toHaveBeenCalled();
+    expect(student).toEqual({
+      userId: "user-fast-2",
+      email: "l200250268@student.ums.ac.id",
+      profile,
+    });
+  });
+});
+
 describe("updateSession and src/proxy.ts", () => {
-  it("skips Supabase client creation only when public env vars are missing", async () => {
+  it("skips Supabase client creation when public env vars are missing or request is a router prefetch", async () => {
     delete process.env.NEXT_PUBLIC_SUPABASE_URL;
     const request = new NextRequest("https://pinjam.test/");
     const response = await updateSession(request);
 
     expect(response.status).toBe(200);
     expect(mockCreateServerClient).not.toHaveBeenCalled();
+
+    setTestSupabaseEnv();
+    const prefetchRequest = new NextRequest("https://pinjam.test/kembalikan", {
+      headers: { "next-router-prefetch": "1" },
+    });
+    const prefetchResponse = await updateSession(prefetchRequest);
+    expect(prefetchResponse.status).toBe(200);
+    expect(mockCreateServerClient).not.toHaveBeenCalled();
   });
 
-  it("refreshes cookies via auth.getUser() and preserves anti-cache headers across repeated setAll calls", async () => {
-    mockAuth.getUser.mockImplementation(async () => {
+  it("refreshes cookies via auth.getClaims() and preserves anti-cache headers across repeated setAll calls", async () => {
+    mockAuth.getClaims.mockImplementation(async () => {
       lastServerCookies?.setAll?.(
         [
           {
@@ -687,13 +754,14 @@ describe("updateSession and src/proxy.ts", () => {
         ],
         {},
       );
-      return { data: { user: null }, error: null };
+      return { data: null, error: null };
     });
 
     const request = new NextRequest("https://pinjam.test/kembalikan");
     const response = await proxy(request);
 
-    expect(mockAuth.getUser).toHaveBeenCalledTimes(1);
+    expect(mockAuth.getClaims).toHaveBeenCalledTimes(1);
+    expect(mockAuth.getUser).not.toHaveBeenCalled();
     expect(mockAuth.getSession).not.toHaveBeenCalled();
     expect(response.cookies.get("sb-access-token")?.value).toBe("refreshed-access");
     expect(response.cookies.get("sb-refresh-token")?.value).toBe("refreshed-refresh");
@@ -711,7 +779,7 @@ describe("updateSession and src/proxy.ts", () => {
     const deleteSpy = vi.spyOn(request.cookies, "delete");
     const setSpy = vi.spyOn(request.cookies, "set");
 
-    mockAuth.getUser.mockImplementation(async () => {
+    mockAuth.getClaims.mockImplementation(async () => {
       lastServerCookies?.setAll?.(
         [
           {
@@ -727,7 +795,7 @@ describe("updateSession and src/proxy.ts", () => {
         ],
         {},
       );
-      return { data: { user: null }, error: null };
+      return { data: null, error: null };
     });
 
     const response = await updateSession(request);
@@ -742,8 +810,10 @@ describe("updateSession and src/proxy.ts", () => {
     expect(response.cookies.get("sb-refresh-token")?.value).toBe("ignored-value");
   });
 
-  it("excludes static assets, service worker, manifest, and image extensions in config.matcher", () => {
+  it("excludes api, auth, static assets, service worker, manifest, and image extensions in config.matcher", () => {
     const pattern = proxyConfig.matcher[0];
+    expect(pattern).toContain("api/");
+    expect(pattern).toContain("auth/");
     expect(pattern).toContain("_next/static");
     expect(pattern).toContain("_next/image");
     expect(pattern).toContain("favicon\\.ico");

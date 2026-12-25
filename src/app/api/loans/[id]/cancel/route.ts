@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getCurrentStudent } from "@/lib/auth/session";
+import { invalidateCatalogCache } from "@/lib/catalog/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import {
   parseRpcError,
@@ -108,6 +109,8 @@ export async function POST(
       500,
     );
   }
+
+  invalidateCatalogCache();
 
   return jsonNoStore(
     {
