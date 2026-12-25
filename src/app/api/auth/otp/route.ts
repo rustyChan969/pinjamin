@@ -64,6 +64,9 @@ export async function POST(request: NextRequest) {
         );
       }
 
+      const errorTag = error.code ?? error.status ?? "unknown";
+      console.error("[auth/otp] signInWithOtp failed:", errorTag);
+
       return applyCookies(
         NextResponse.json(
           {

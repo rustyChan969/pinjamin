@@ -208,6 +208,36 @@ describe("POST /api/auth/otp", () => {
     expect(json.error).toBeTruthy();
   });
 
+  it("returns 500 and logs only non-PII error tag when signInWithOtp fails unexpectedly", async () => {
+    const consoleErrorSpy = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    mockAuth.signInWithOtp.mockResolvedValue({
+      data: {},
+      error: {
+        status: 500,
+        code: "unexpected_failure",
+        message: "535 Authentication failed for rahasia@gmail.com",
+      },
+    });
+
+    const response = await otpPost(
+      makeJsonRequest({
+        action: "send",
+        email: "rahasia@gmail.com",
+      }),
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(500);
+    expect(json.error).toBeTruthy();
+
+    const logged = consoleErrorSpy.mock.calls.flat().join(" ");
+    expect(logged).toContain("unexpected_failure");
+    expect(logged).not.toContain("rahasia@gmail.com");
+    consoleErrorSpy.mockRestore();
+  });
+
   it("returns 400 for malformed JSON body or unknown action", async () => {
     const badJsonReq = new NextRequest("https://pinjam.test/api/auth/otp", {
       method: "POST",
