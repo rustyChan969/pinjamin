@@ -9,7 +9,7 @@ export const EMAIL_THEME = {
   borderStrong: "#cbd5e1",
   inkPrimary: "#0f172a",
   inkSecondary: "#475569",
-  inkMuted: "#64748b",
+  inkMuted: "#526074",
   bluePrimary: "#1d4ed8",
   bluePrimaryHover: "#1e40af",
   blueSoft: "#eff6ff",

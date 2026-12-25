@@ -113,6 +113,26 @@ describe("filterCatalogItems", () => {
       }).map((item) => item.id),
     ).toEqual(["item-2"]);
   });
+
+  it("sorts available and unavailable buckets by stock_desc and name_asc while keeping available first", () => {
+    expect(
+      filterCatalogItems(FIXTURE_ITEMS, {
+        searchQuery: "",
+        selectedCategory: "Semua",
+        onlyAvailable: false,
+        sortBy: "stock_desc",
+      }).map((item) => item.id),
+    ).toEqual(["item-2", "item-3", "item-1"]);
+
+    expect(
+      filterCatalogItems(FIXTURE_ITEMS, {
+        searchQuery: "",
+        selectedCategory: "Semua",
+        onlyAvailable: false,
+        sortBy: "name_asc",
+      }).map((item) => item.id),
+    ).toEqual(["item-2", "item-3", "item-1"]);
+  });
 });
 
 describe("countAvailableItems", () => {

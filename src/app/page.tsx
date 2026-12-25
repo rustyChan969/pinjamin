@@ -48,8 +48,9 @@ export default async function HomePage() {
   let hasOverdue = false;
 
   if (!hasSupabaseConfig) {
+    console.error("[catalog] Missing Supabase public environment configuration.");
     catalogError =
-      "Koneksi basis data belum dikonfigurasi. Lengkapi NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY untuk menampilkan katalog.";
+      "Layanan katalog sementara belum tersedia. Coba muat ulang halaman atau hubungi pengelola.";
   } else {
     try {
       const supabase = await createServerSupabaseClient();

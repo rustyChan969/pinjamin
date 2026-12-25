@@ -11,6 +11,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import type { CatalogSortMode } from "@/components/catalog/filter-items";
 import {
   cartReducer,
   getCartEntries,
@@ -119,7 +120,10 @@ interface CartContextValue {
   setSelectedCategory: (category: CategoryFilter) => void;
   onlyAvailable: boolean;
   setOnlyAvailable: (onlyAvailable: boolean) => void;
+  sortBy: CatalogSortMode;
+  setSortBy: (sortBy: CatalogSortMode) => void;
   hasActiveFilters: boolean;
+  hasOverlayFilters: boolean;
   resetFilters: (options?: ResetFilterOptions) => void;
   isHydrated: boolean;
   cartHydrated: boolean;
@@ -144,6 +148,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [selectedCategory, setSelectedCategory] =
     useState<CategoryFilter>("Semua");
   const [onlyAvailable, setOnlyAvailable] = useState(false);
+  const [sortBy, setSortBy] = useState<CatalogSortMode>("newest");
   const hydratedRef = useRef(false);
   const skipNextPersistRef = useRef(false);
 
@@ -245,6 +250,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const resetFilters = useCallback((options?: ResetFilterOptions) => {
     setSelectedCategory("Semua");
     setOnlyAvailable(false);
+    setSortBy("newest");
     if (options?.includeSearch) {
       setSearchQuery("");
     }
@@ -263,7 +269,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     () => getRemainingQuota(state.items, activeBorrowedUnits),
     [state.items, activeBorrowedUnits],
   );
-  const hasActiveFilters = selectedCategory !== "Semua" || onlyAvailable;
+  const hasOverlayFilters = onlyAvailable || sortBy !== "newest";
+  const hasActiveFilters = selectedCategory !== "Semua" || hasOverlayFilters;
 
   const value = useMemo<CartContextValue>(
     () => ({
@@ -295,7 +302,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       setSelectedCategory,
       onlyAvailable,
       setOnlyAvailable,
+      sortBy,
+      setSortBy,
       hasActiveFilters,
+      hasOverlayFilters,
       resetFilters,
       isHydrated,
       cartHydrated: state.hydrated,
@@ -325,7 +335,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       searchQuery,
       selectedCategory,
       onlyAvailable,
+      sortBy,
       hasActiveFilters,
+      hasOverlayFilters,
       resetFilters,
       isHydrated,
     ],

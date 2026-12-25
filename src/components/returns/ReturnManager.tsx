@@ -3,26 +3,31 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { m } from "motion/react";
+import { toast } from "sonner";
+import { ItemMedia } from "@/components/catalog/ItemCard";
 import {
-  AlertCircle,
-  AlertTriangle,
-  ArrowLeft,
-  CalendarClock,
-  Camera,
-  CheckCircle2,
-  Clock,
-  ExternalLink,
-  ImagePlus,
-  Loader2,
-  MapPin,
-  Package,
-  RefreshCw,
-  RotateCcw,
-  Trash2,
-} from "lucide-react";
-import { ReturnSuccessIllustration } from "@/components/illustrations/EditorialIllustrations";
+  AlertCircleIcon,
+  AlertTriangleIcon,
+  BackArrowIcon,
+  CalendarClockIcon,
+  CameraIcon,
+  CheckCircleIcon,
+  ClockIcon,
+  ExternalLinkIcon,
+  ImageAddIcon,
+  PinLocationIcon,
+  RefreshIcon,
+  SpinnerIcon,
+  TrashIcon,
+} from "@/components/icons";
+import {
+  EmptyLoansIllustration,
+  ReturnSuccessIllustration,
+} from "@/components/illustrations/EditorialIllustrations";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { CopyCodeCard } from "@/components/ui/copy-code-card";
 import {
   Dialog,
   DialogContent,
@@ -32,6 +37,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { StepProgress } from "@/components/ui/step-progress";
 import { Textarea } from "@/components/ui/textarea";
 import { hasPicContactConfigured, publicEnv } from "@/lib/config/env";
 import {
@@ -102,6 +108,7 @@ interface ReturnSuccessState {
 
 const MS_PER_MINUTE = 60_000;
 const CANCEL_WINDOW_MS = CANCEL_WINDOW_MINUTES * MS_PER_MINUTE;
+const RETURN_STEPS = ["Isi Data", "Periksa", "Selesai"] as const;
 
 const idFullDateFormatter = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
@@ -252,36 +259,6 @@ function createInitialDrafts(loan: OpenLoanWithItems): Record<string, ItemDraft>
   return drafts;
 }
 
-function ItemThumbnail({
-  photoUrl,
-  alt,
-}: {
-  photoUrl: string | null | undefined;
-  alt: string;
-}) {
-  const safeUrl = sanitizeHttpUrl(photoUrl);
-  if (!safeUrl) {
-    return (
-      <div
-        aria-hidden="true"
-        className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-surface-subtle text-ink-muted"
-      >
-        <Package className="size-5" />
-      </div>
-    );
-  }
-  return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={safeUrl}
-      alt={alt}
-      width={56}
-      height={56}
-      className="size-14 shrink-0 rounded-xl bg-surface-subtle object-cover"
-    />
-  );
-}
-
 function ScheduleBadge({
   loan,
   todayWib,
@@ -294,7 +271,7 @@ function ScheduleBadge({
   if (schedule.status === "overdue") {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full bg-status-danger-bg px-3 py-1 text-xs font-bold tabular-nums text-status-danger-text">
-        <AlertTriangle aria-hidden="true" className="size-3.5" />
+        <AlertTriangleIcon className="size-3.5" />
         Terlambat {Math.abs(schedule.daysDiff)} Hari
       </span>
     );
@@ -303,7 +280,7 @@ function ScheduleBadge({
   if (schedule.status === "due_today") {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full bg-status-warn-bg px-3 py-1 text-xs font-bold text-status-warn-text">
-        <CalendarClock aria-hidden="true" className="size-3.5" />
+        <CalendarClockIcon className="size-3.5" />
         Jatuh Tempo Hari Ini
       </span>
     );
@@ -312,7 +289,7 @@ function ScheduleBadge({
   if (loan.status === "partially_returned") {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-soft px-3 py-1 text-xs font-bold text-primary">
-        <Clock aria-hidden="true" className="size-3.5" />
+        <ClockIcon className="size-3.5" />
         Sebagian Dikembalikan
       </span>
     );
@@ -320,7 +297,7 @@ function ScheduleBadge({
 
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full bg-status-ok-bg px-3 py-1 text-xs font-bold text-status-ok-text">
-      <CheckCircle2 aria-hidden="true" className="size-3.5" />
+      <CheckCircleIcon active className="size-3.5" />
       Aktif
     </span>
   );
@@ -683,9 +660,9 @@ export function ReturnManager({
       const cancelledCode = data?.loanCode ?? cancelTarget.loan_code;
       setLoans((prev) => prev.filter((loan) => loan.id !== cancelTarget.id));
       setCancelTarget(null);
-      setListNotice(
-        `Pinjaman ${cancelledCode} sudah dibatalkan dan stok barang dikembalikan ke rak.`,
-      );
+      const noticeMessage = `Pinjaman ${cancelledCode} sudah dibatalkan dan stok barang dikembalikan ke rak.`;
+      setListNotice(noticeMessage);
+      toast.success(`Pinjaman ${cancelledCode} dibatalkan`);
       router.refresh();
     } catch {
       setCancelError(
@@ -696,10 +673,18 @@ export function ReturnManager({
     }
   }
 
+  const stepIndex = step === "form" ? 0 : step === "preview" ? 1 : 2;
+
   return (
-    <div key={step} className="space-y-5">
+    <div className="space-y-5">
       {step === "list" && (
-        <>
+        <m.div
+          key="list"
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+          className="space-y-5"
+        >
           <header className="space-y-1.5">
             <h1
               ref={stepHeadingRef}
@@ -720,10 +705,7 @@ export function ReturnManager({
               role="status"
               className="flex items-start gap-2.5 rounded-2xl border border-status-ok-text/25 bg-status-ok-bg p-4 text-sm text-status-ok-text"
             >
-              <CheckCircle2
-                aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0"
-              />
+              <CheckCircleIcon active className="mt-0.5 size-4 shrink-0" />
               <span className="font-medium">{listNotice}</span>
             </div>
           )}
@@ -734,10 +716,7 @@ export function ReturnManager({
               className="rounded-2xl border border-status-danger-text/30 bg-status-danger-bg p-5"
             >
               <div className="flex items-start gap-3">
-                <AlertCircle
-                  aria-hidden="true"
-                  className="mt-0.5 size-5 shrink-0 text-status-danger-text"
-                />
+                <AlertCircleIcon className="mt-0.5 size-5 shrink-0 text-status-danger-text" />
                 <div className="space-y-3">
                   <h2 className="font-heading text-lg font-bold text-ink-primary">
                     Gagal memuat pinjaman aktif
@@ -751,7 +730,7 @@ export function ReturnManager({
                     onClick={() => router.refresh()}
                     className="min-h-[44px] rounded-xl border-border-strong bg-surface px-4 font-semibold"
                   >
-                    <RefreshCw aria-hidden="true" className="size-4" />
+                    <RefreshIcon className="size-4" />
                     Coba lagi
                   </Button>
                 </div>
@@ -759,23 +738,22 @@ export function ReturnManager({
             </section>
           ) : loans.length === 0 ? (
             <section className="rounded-2xl border border-border bg-surface-warm p-6 text-center sm:p-8">
-              <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-blue-soft text-primary">
-                <Package aria-hidden="true" className="size-6" />
+              <div className="mx-auto flex justify-center">
+                <EmptyLoansIllustration />
               </div>
               <h2 className="mt-4 font-heading text-xl font-bold text-ink-primary">
-                Belum ada pinjaman aktif
+                Tidak ada pinjaman aktif
               </h2>
               <p className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-ink-secondary">
-                Saat kamu meminjam barang dari rak, transaksi akan muncul di
-                halaman ini untuk pencatatan pengembalian atau pembatalan 15
-                menit pertama.
+                Semua tanggungan beres. Barang yang sedang kamu pinjam akan
+                muncul di sini untuk dicatat pengembaliannya.
               </p>
               <div className="mt-5">
                 <Link
                   href="/"
                   className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-blue-primary-hover"
                 >
-                  Jelajahi katalog
+                  Lihat barang di katalog
                 </Link>
               </div>
             </section>
@@ -801,7 +779,7 @@ export function ReturnManager({
                           <h2 className="font-heading text-lg font-bold tabular-nums text-ink-primary">
                             {loan.loan_code}
                           </h2>
-                          <span className="text-xs font-medium tabular-nums text-ink-muted">
+                          <span className="rounded-full bg-surface-subtle px-2.5 py-0.5 text-xs font-semibold tabular-nums text-ink-secondary">
                             {borrowedUnits} unit belum kembali
                           </span>
                         </div>
@@ -824,7 +802,7 @@ export function ReturnManager({
                       </span>
                       {rackLocation && (
                         <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
-                          <MapPin aria-hidden="true" className="size-3.5" />
+                          <PinLocationIcon className="size-3.5 text-primary" />
                           {rackLocation}
                         </span>
                       )}
@@ -841,24 +819,30 @@ export function ReturnManager({
                         const isReturned = line.return_status === "returned";
                         const itemName =
                           line.item?.name ?? "Barang tidak tersedia";
+                        const itemCategory = line.item?.category ?? "Lainnya";
                         return (
                           <li
                             key={line.id}
                             className="flex items-center gap-3 py-3 first:pt-3 last:pb-0"
                           >
-                            <ItemThumbnail
-                              photoUrl={line.item?.photo_url}
+                            <ItemMedia
+                              photoUrl={line.item?.photo_url ?? null}
                               alt={itemName}
+                              category={itemCategory}
+                              sizes="56px"
+                              compactFallback
+                              className="size-14 shrink-0 rounded-xl border border-border/60"
                             />
                             <div className="min-w-0 flex-1">
                               <p className="truncate font-heading text-sm font-semibold text-ink-primary">
                                 {itemName}
                               </p>
                               <p className="text-xs text-ink-muted">
-                                {line.item?.category ?? "Inventaris"} ·{" "}
+                                {itemCategory} (
                                 <span className="tabular-nums">
                                   {line.quantity} unit
                                 </span>
+                                )
                               </p>
                               {isReturned && (
                                 <p
@@ -893,7 +877,7 @@ export function ReturnManager({
                           }}
                           className="min-h-[44px] w-full rounded-xl border-border-strong px-4 font-semibold text-ink-primary sm:w-auto"
                         >
-                          <Clock aria-hidden="true" className="size-4" />
+                          <ClockIcon className="size-4" />
                           <span className="tabular-nums">
                             Batalkan ({formatCountdown(remainingMs)})
                           </span>
@@ -932,26 +916,34 @@ export function ReturnManager({
               >
                 {picContact.label}
                 {picContact.external && (
-                  <ExternalLink aria-hidden="true" className="size-4" />
+                  <ExternalLinkIcon className="size-4" />
                 )}
               </a>
             </section>
           )}
-        </>
+        </m.div>
       )}
 
       {step === "form" && activeLoan && (
-        <>
+        <m.div
+          key="form"
+          initial={{ opacity: 0, x: 10 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+          className="mx-auto max-w-2xl space-y-5"
+        >
           <div className="space-y-3">
             <Button
               type="button"
               variant="ghost"
               onClick={backToList}
-              className="min-h-[44px] -ml-2 rounded-xl px-3 font-semibold text-ink-secondary hover:text-ink-primary"
+              className="-ml-2 min-h-[44px] rounded-xl px-3 font-semibold text-ink-secondary hover:text-ink-primary"
             >
-              <ArrowLeft aria-hidden="true" className="size-4" />
+              <BackArrowIcon className="size-4" />
               Kembali ke daftar pinjaman
             </Button>
+
+            <StepProgress steps={RETURN_STEPS} currentStep={stepIndex} />
 
             <header className="space-y-1">
               <h1
@@ -974,10 +966,7 @@ export function ReturnManager({
               role="alert"
               className="flex items-start gap-2.5 rounded-2xl border border-status-danger-text/30 bg-status-danger-bg p-4 text-sm text-status-danger-text"
             >
-              <AlertCircle
-                aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0"
-              />
+              <AlertCircleIcon className="mt-0.5 size-4 shrink-0" />
               <span className="font-medium">{formError}</span>
             </div>
           )}
@@ -989,6 +978,7 @@ export function ReturnManager({
                 return null;
               }
               const itemName = line.item?.name ?? "Barang tidak tersedia";
+              const itemCategory = line.item?.category ?? "Lainnya";
               const checkboxId = `return-select-${line.id}`;
               const notesId = `return-notes-${line.id}`;
               const photoId = `return-photo-${line.id}`;
@@ -1015,9 +1005,13 @@ export function ReturnManager({
                         }
                       />
                     </div>
-                    <ItemThumbnail
-                      photoUrl={line.item?.photo_url}
+                    <ItemMedia
+                      photoUrl={line.item?.photo_url ?? null}
                       alt={itemName}
+                      category={itemCategory}
+                      sizes="56px"
+                      compactFallback
+                      className="size-14 shrink-0 rounded-xl border border-border/60"
                     />
                     <div className="min-w-0 flex-1 pt-0.5">
                       <label
@@ -1027,10 +1021,11 @@ export function ReturnManager({
                         {itemName}
                       </label>
                       <p className="text-xs text-ink-secondary">
-                        {line.item?.category ?? "Inventaris"} ·{" "}
+                        {itemCategory} (
                         <span className="tabular-nums">
                           {line.quantity} unit
                         </span>
+                        )
                       </p>
                     </div>
                   </div>
@@ -1052,15 +1047,31 @@ export function ReturnManager({
                               }))
                             }
                             className={cn(
-                              "flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold transition-colors",
+                              "flex min-h-[52px] items-center justify-between gap-2.5 rounded-2xl border px-3.5 py-2.5 text-left transition-colors",
                               !isDamaged
-                                ? "border-status-ok-text bg-status-ok-bg text-status-ok-text"
-                                : "border-border-strong bg-surface text-ink-secondary hover:bg-surface-subtle",
+                                ? "border-status-ok-text/40 bg-status-ok-bg text-status-ok-text"
+                                : "border-transparent bg-surface-subtle text-ink-secondary hover:bg-border/45 hover:text-ink-primary",
                             )}
                           >
-                            <CheckCircle2 aria-hidden="true" className="size-4" />
-                            Baik
+                            <span className="flex items-center gap-2.5">
+                              <CheckCircleIcon active={!isDamaged} className="size-4 shrink-0" />
+                              <span className="text-sm font-semibold">Baik</span>
+                            </span>
+                            <span
+                              aria-hidden="true"
+                              className={cn(
+                                "flex size-4 shrink-0 items-center justify-center rounded-full border",
+                                !isDamaged
+                                  ? "border-status-ok-text bg-status-ok-text"
+                                  : "border-border-strong bg-surface",
+                              )}
+                            >
+                              {!isDamaged && (
+                                <span className="size-1.5 rounded-full bg-surface" />
+                              )}
+                            </span>
                           </button>
+
                           <button
                             type="button"
                             aria-pressed={isDamaged}
@@ -1071,17 +1082,31 @@ export function ReturnManager({
                               }))
                             }
                             className={cn(
-                              "flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold transition-colors",
+                              "flex min-h-[52px] items-center justify-between gap-2.5 rounded-2xl border px-3.5 py-2.5 text-left transition-colors",
                               isDamaged
-                                ? "border-status-warn-text bg-status-warn-bg text-status-warn-text"
-                                : "border-border-strong bg-surface text-ink-secondary hover:bg-surface-subtle",
+                                ? "border-status-warn-text/40 bg-status-warn-bg text-status-warn-text"
+                                : "border-transparent bg-surface-subtle text-ink-secondary hover:bg-border/45 hover:text-ink-primary",
                             )}
                           >
-                            <AlertTriangle
+                            <span className="flex items-center gap-2.5">
+                              <AlertTriangleIcon className="size-4 shrink-0" />
+                              <span className="text-sm font-semibold">
+                                Ada kendala / rusak
+                              </span>
+                            </span>
+                            <span
                               aria-hidden="true"
-                              className="size-4"
-                            />
-                            Ada kendala / kerusakan
+                              className={cn(
+                                "flex size-4 shrink-0 items-center justify-center rounded-full border",
+                                isDamaged
+                                  ? "border-status-warn-text bg-status-warn-text"
+                                  : "border-border-strong bg-surface",
+                              )}
+                            >
+                              {isDamaged && (
+                                <span className="size-1.5 rounded-full bg-surface" />
+                              )}
+                            </span>
                           </button>
                         </div>
                       </fieldset>
@@ -1143,34 +1168,28 @@ export function ReturnManager({
                               void handlePhotoUpload(activeLoan.id, line.id, file);
                               event.target.value = "";
                             }}
-                            className="sr-only peer"
+                            className="peer sr-only"
                           />
                           <label
                             htmlFor={photoId}
                             className={cn(
                               "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-border-strong bg-surface-subtle px-4 text-sm font-semibold text-ink-primary transition-colors hover:bg-blue-soft hover:text-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary",
-                              draft.uploading && "opacity-60 pointer-events-none",
+                              draft.uploading && "pointer-events-none opacity-60",
                             )}
                           >
                             {draft.uploading ? (
                               <>
-                                <Loader2
-                                  aria-hidden="true"
-                                  className="size-4 animate-spin"
-                                />
+                                <SpinnerIcon className="size-4 animate-spin" />
                                 Mengompresi &amp; mengunggah...
                               </>
                             ) : draft.photoUrl ? (
                               <>
-                                <Camera aria-hidden="true" className="size-4" />
+                                <CameraIcon className="size-4" />
                                 Ganti foto
                               </>
                             ) : (
                               <>
-                                <ImagePlus
-                                  aria-hidden="true"
-                                  className="size-4"
-                                />
+                                <ImageAddIcon className="size-4" />
                                 Unggah foto bukti
                               </>
                             )}
@@ -1190,7 +1209,7 @@ export function ReturnManager({
                               }
                               className="min-h-[44px] rounded-xl border-border-strong px-3 font-semibold text-ink-secondary"
                             >
-                              <Trash2 aria-hidden="true" className="size-4" />
+                              <TrashIcon className="size-4" />
                               Hapus foto
                             </Button>
                           )}
@@ -1207,13 +1226,12 @@ export function ReturnManager({
 
                         {draft.photoUrl && (
                           <div className="pt-1">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={draft.photoUrl}
+                            <ItemMedia
+                              photoUrl={draft.photoUrl}
                               alt={`Foto bukti pengembalian ${itemName}`}
-                              width={320}
-                              height={240}
-                              className="aspect-[4/3] w-full max-w-[240px] rounded-xl border border-border bg-surface-subtle object-cover"
+                              category={itemCategory}
+                              sizes="240px"
+                              className="aspect-[4/3] w-full max-w-[240px] rounded-xl border border-border"
                             />
                             {draft.photoSizeKb !== null && (
                               <p className="mt-1 text-xs tabular-nums text-ink-muted">
@@ -1246,14 +1264,20 @@ export function ReturnManager({
               onClick={handleProceedToPreview}
               className="min-h-[44px] rounded-xl bg-primary px-6 font-semibold text-primary-foreground hover:bg-blue-primary-hover"
             >
-              Periksa ringkasan
+              Lanjut Periksa
             </Button>
           </div>
-        </>
+        </m.div>
       )}
 
       {step === "preview" && activeLoan && (
-        <>
+        <m.div
+          key="preview"
+          initial={{ opacity: 0, x: 12 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+          className="mx-auto max-w-2xl space-y-5"
+        >
           <div className="space-y-3">
             <Button
               type="button"
@@ -1263,11 +1287,13 @@ export function ReturnManager({
                 setSubmitError(null);
                 setStep("form");
               }}
-              className="min-h-[44px] -ml-2 rounded-xl px-3 font-semibold text-ink-secondary hover:text-ink-primary"
+              className="-ml-2 min-h-[44px] rounded-xl px-3 font-semibold text-ink-secondary hover:text-ink-primary"
             >
-              <ArrowLeft aria-hidden="true" className="size-4" />
+              <BackArrowIcon className="size-4" />
               Edit pilihan pengembalian
             </Button>
+
+            <StepProgress steps={RETURN_STEPS} currentStep={stepIndex} />
 
             <header className="space-y-1">
               <h1
@@ -1275,10 +1301,10 @@ export function ReturnManager({
                 tabIndex={-1}
                 className="rounded-md font-heading text-2xl font-bold tracking-tight text-ink-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
-                Konfirmasi Pengembalian
+                Periksa Pengembalian
               </h1>
               <p className="text-sm text-ink-secondary">
-                Pastikan barang yang dipilih untuk transaksi{" "}
+                Pastikan barang untuk transaksi{" "}
                 <strong className="font-semibold tabular-nums text-ink-primary">
                   {activeLoan.loan_code}
                 </strong>{" "}
@@ -1292,20 +1318,14 @@ export function ReturnManager({
               role="alert"
               className="flex items-start gap-2.5 rounded-2xl border border-status-danger-text/30 bg-status-danger-bg p-4 text-sm text-status-danger-text"
             >
-              <AlertCircle
-                aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0"
-              />
+              <AlertCircleIcon className="mt-0.5 size-4 shrink-0" />
               <span className="font-medium">{submitError}</span>
             </div>
           )}
 
           {hasDamagedSelection && (
             <div className="flex items-start gap-2.5 rounded-2xl bg-status-warn-bg p-4 text-sm text-status-warn-text">
-              <AlertTriangle
-                aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0"
-              />
+              <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
               <p>
                 Ada barang yang ditandai berkendala. Unit tersebut akan masuk
                 karantina dan laporan akan diteruskan ke PIC pinjam.in.
@@ -1328,15 +1348,20 @@ export function ReturnManager({
                   return null;
                 }
                 const itemName = line.item?.name ?? "Barang tidak tersedia";
+                const itemCategory = line.item?.category ?? "Lainnya";
                 const isDamaged = draft.condition === "damaged";
 
                 return (
                   <li key={line.id} className="space-y-3 py-4 first:pt-0 last:pb-0">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="flex items-center gap-3">
-                        <ItemThumbnail
-                          photoUrl={line.item?.photo_url}
+                        <ItemMedia
+                          photoUrl={line.item?.photo_url ?? null}
                           alt={itemName}
+                          category={itemCategory}
+                          sizes="56px"
+                          compactFallback
+                          className="size-14 shrink-0 rounded-xl border border-border/60"
                         />
                         <div>
                           <p className="font-heading text-base font-bold text-ink-primary">
@@ -1356,11 +1381,11 @@ export function ReturnManager({
                         )}
                       >
                         {isDamaged ? (
-                          <AlertTriangle aria-hidden="true" className="size-3.5" />
+                          <AlertTriangleIcon className="size-3.5" />
                         ) : (
-                          <CheckCircle2 aria-hidden="true" className="size-3.5" />
+                          <CheckCircleIcon active className="size-3.5" />
                         )}
-                        {isDamaged ? "Ada kendala / kerusakan" : "Baik"}
+                        {isDamaged ? "Ada kendala / rusak" : "Baik"}
                       </span>
                     </div>
 
@@ -1371,13 +1396,12 @@ export function ReturnManager({
                     )}
 
                     {draft.photoUrl && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={draft.photoUrl}
+                      <ItemMedia
+                        photoUrl={draft.photoUrl}
                         alt={`Foto bukti ${itemName}`}
-                        width={240}
-                        height={180}
-                        className="aspect-[4/3] w-full max-w-[200px] rounded-xl border border-border bg-surface-subtle object-cover"
+                        category={itemCategory}
+                        sizes="200px"
+                        className="aspect-[4/3] w-full max-w-[200px] rounded-xl border border-border"
                       />
                     )}
                   </li>
@@ -1407,7 +1431,7 @@ export function ReturnManager({
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                  <SpinnerIcon className="size-4 animate-spin" />
                   Menyimpan...
                 </>
               ) : (
@@ -1415,46 +1439,51 @@ export function ReturnManager({
               )}
             </Button>
           </div>
-        </>
+        </m.div>
       )}
 
       {step === "success" && successState && (
-        <section className="mx-auto max-w-xl rounded-2xl border border-border bg-surface p-6 text-center sm:p-8">
-          <div className="mx-auto flex flex-col items-center gap-3">
-            <ReturnSuccessIllustration
-              key={`${successState.loanId}-${illustKey}`}
-              damaged={successState.hasDamaged}
-            />
-            <Button
+        <m.section
+          key="success"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+          className="mx-auto max-w-xl space-y-5 rounded-2xl border border-border bg-surface p-6 text-center sm:p-8"
+        >
+          <StepProgress steps={RETURN_STEPS} currentStep={2} />
+
+          <div className="flex justify-center pt-1">
+            <button
               type="button"
-              variant="ghost"
               onClick={() => setIllustKey((prev) => prev + 1)}
-              className="min-h-[44px] rounded-xl px-3 text-xs font-semibold text-ink-secondary hover:text-ink-primary"
+              aria-label="Putar ulang animasi ilustrasi pengembalian"
+              className="rounded-2xl transition-transform active:scale-[0.98]"
             >
-              <RotateCcw aria-hidden="true" className="size-3.5" />
-              Putar ulang
-            </Button>
+              <ReturnSuccessIllustration
+                key={`${successState.loanId}-${illustKey}`}
+                damaged={successState.hasDamaged}
+              />
+            </button>
           </div>
 
           <h1
             ref={stepHeadingRef}
             tabIndex={-1}
-            className="mt-2 rounded-md font-heading text-2xl font-bold text-ink-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="rounded-md font-heading text-2xl font-bold text-ink-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             {successState.hasDamaged
-              ? "Pengembalian dicatat dan ditandai karantina"
+              ? "Pengembalian dicatat dan masuk karantina"
               : successState.loanStatus === "completed"
                 ? "Seluruh barang berhasil dikembalikan"
                 : "Pengembalian sebagian berhasil dicatat"}
           </h1>
-          <p className="mt-2 text-sm text-ink-secondary">
-            Kode transaksi:{" "}
-            <strong className="font-semibold tabular-nums text-ink-primary">
-              {successState.loanCode}
-            </strong>
-          </p>
 
-          <ul className="mt-5 divide-y divide-border rounded-xl border border-border bg-bg-canvas px-4 text-left">
+          <CopyCodeCard
+            code={successState.loanCode}
+            label="Kode transaksi"
+          />
+
+          <ul className="divide-y divide-border rounded-xl border border-border bg-bg-canvas px-4 text-left">
             {successState.returnedItems.map((item) => (
               <li
                 key={item.loan_item_id}
@@ -1482,20 +1511,11 @@ export function ReturnManager({
             ))}
           </ul>
 
-          <div className="mt-5 space-y-2.5 text-left">
-            {successState.emailSkipped ? (
+          <div className="space-y-2.5 text-left">
+            {successState.emailSkipped || successState.emailWarning ? (
               <div className="rounded-xl bg-status-warn-bg p-3.5 text-xs leading-relaxed text-status-warn-text">
-                Email tanda terima tidak dikirim di lingkungan pengembangan ini
-                karena layanan email belum dikonfigurasi. Simpan kode transaksi{" "}
-                <span className="font-bold tabular-nums">
-                  {successState.loanCode}
-                </span>{" "}
-                sebagai bukti.
-              </div>
-            ) : successState.emailWarning ? (
-              <div className="rounded-xl bg-status-warn-bg p-3.5 text-xs leading-relaxed text-status-warn-text">
-                Pengembalian berhasil disimpan, tetapi email tanda terima gagal
-                dikirim. Simpan kode transaksi{" "}
+                Pengembalian berhasil disimpan, tetapi email tanda terima belum
+                terkirim saat ini. Simpan kode transaksi{" "}
                 <span className="font-bold tabular-nums">
                   {successState.loanCode}
                 </span>{" "}
@@ -1503,20 +1523,16 @@ export function ReturnManager({
               </div>
             ) : (
               <div className="rounded-xl bg-status-ok-bg p-3.5 text-xs leading-relaxed text-status-ok-text">
-                Tanda terima pengembalian sudah dikirim ke email kampus kamu.
+                Tanda terima pengembalian sudah dikirim ke email akunmu.
               </div>
             )}
 
             {successState.hasDamaged &&
-              (successState.picAlertSkipped ? (
+              (successState.picAlertSkipped || successState.picAlertWarning ? (
                 <div className="rounded-xl bg-status-warn-bg p-3.5 text-xs leading-relaxed text-status-warn-text">
-                  Notifikasi email ke PIC dilewati di lingkungan pengembangan
-                  ini. Hubungi PIC secara langsung bila kondisi barang mendesak.
-                </div>
-              ) : successState.picAlertWarning ? (
-                <div className="rounded-xl bg-status-warn-bg p-3.5 text-xs leading-relaxed text-status-warn-text">
-                  Barang sudah dikarantina di sistem, tetapi email laporan ke
-                  PIC belum terkirim. Mohon beri tahu PIC secara langsung.
+                  Barang sudah dikarantina di sistem, tetapi notifikasi email ke
+                  PIC belum terkirim. Mohon beri tahu PIC secara langsung bila
+                  kondisi barang mendesak.
                 </div>
               ) : (
                 <div className="rounded-xl bg-blue-soft p-3.5 text-xs leading-relaxed text-primary">
@@ -1526,7 +1542,7 @@ export function ReturnManager({
               ))}
           </div>
 
-          <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
+          <div className="flex flex-col gap-2.5 pt-1 sm:flex-row sm:justify-center">
             {successState.hasDamaged && picContact && (
               <a
                 href={picContact.href}
@@ -1536,7 +1552,7 @@ export function ReturnManager({
               >
                 {picContact.label}
                 {picContact.external && (
-                  <ExternalLink aria-hidden="true" className="size-4" />
+                  <ExternalLinkIcon className="size-4" />
                 )}
               </a>
             )}
@@ -1555,10 +1571,10 @@ export function ReturnManager({
               href="/"
               className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-blue-primary-hover"
             >
-              Buka Katalog
+              Lihat Katalog
             </Link>
           </div>
-        </section>
+        </m.section>
       )}
 
       <Dialog
@@ -1578,7 +1594,7 @@ export function ReturnManager({
             </DialogTitle>
             <DialogDescription className="text-sm leading-relaxed text-ink-secondary">
               Pastikan kamu belum membawa barang keluar dari rak. Stok barang
-              akan dikembalikan otomatis agar mahasiswa lain bisa meminjamnya.
+              akan dikembalikan otomatis agar pengguna lain bisa meminjamnya.
             </DialogDescription>
           </DialogHeader>
 
@@ -1602,18 +1618,17 @@ export function ReturnManager({
               }}
               className="min-h-[44px] rounded-xl border-border-strong px-4 font-semibold"
             >
-              Tidak jadi
+              Kembali
             </Button>
             <Button
               type="button"
-              variant="destructive"
               disabled={isCancelling}
               onClick={() => void handleConfirmCancel()}
-              className="min-h-[44px] rounded-xl px-4 font-semibold"
+              className="min-h-[44px] rounded-xl bg-status-danger-text px-5 font-semibold text-surface hover:bg-status-danger-text/90"
             >
               {isCancelling ? (
                 <>
-                  <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                  <SpinnerIcon className="size-4 animate-spin" />
                   Membatalkan...
                 </>
               ) : (

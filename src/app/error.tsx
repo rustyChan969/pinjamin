@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import { AlertTriangleIcon, RefreshIcon } from "@/components/icons";
 import { AppShell } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/button";
 
@@ -23,7 +23,7 @@ export default function CatalogError({ error, reset }: CatalogErrorProps) {
         className="mx-auto mt-6 max-w-lg rounded-2xl border border-status-danger-text/25 bg-surface px-6 py-8 text-center"
       >
         <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-status-danger-bg text-status-danger-text">
-          <AlertTriangle aria-hidden="true" className="size-6" />
+          <AlertTriangleIcon className="size-6" />
         </div>
         <h1
           id="catalog-error-heading"
@@ -41,7 +41,7 @@ export default function CatalogError({ error, reset }: CatalogErrorProps) {
             onClick={reset}
             className="min-h-[44px] gap-2 rounded-xl px-5 text-sm font-semibold hover:bg-blue-primary-hover"
           >
-            <RefreshCw aria-hidden="true" className="size-4" />
+            <RefreshIcon className="size-4" />
             <span>Coba muat ulang</span>
           </Button>
         </div>

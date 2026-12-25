@@ -1,8 +1,14 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { AlertCircle, MapPin, Minus, Plus, X } from "lucide-react";
 import { ItemMedia, StockTag } from "@/components/catalog/ItemCard";
+import {
+  AlertCircleIcon,
+  CloseIcon,
+  MinusIcon,
+  PinLocationIcon,
+  PlusIcon,
+} from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -78,7 +84,7 @@ export function ItemDetailSheet({
   }
 
   const resolvedLocation =
-    item.location_label.trim() || rackLocation || "Lokasi rak belum diatur";
+    item.location_label.trim() || rackLocation || "Lokasi rak belum ditetapkan";
 
   const handleFirstAdd = () => {
     if (!isIncrementLimited) {
@@ -94,12 +100,7 @@ export function ItemDetailSheet({
         showCloseButton={false}
         className="mx-auto max-h-[90dvh] w-full max-w-xl gap-0 overflow-hidden rounded-t-3xl border-t border-border bg-surface p-0 shadow-overlay"
       >
-        <div
-          aria-hidden="true"
-          className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-border-strong"
-        />
-
-        <SheetHeader className="flex-row items-start justify-between gap-3 px-5 pb-3 pt-3 text-left">
+        <SheetHeader className="flex-row items-start justify-between gap-3 px-5 pb-3 pt-2 text-left">
           <div className="min-w-0 flex-1 space-y-1">
             <StockTag
               quantityAvailable={item.quantity_available}
@@ -122,7 +123,7 @@ export function ItemDetailSheet({
               />
             }
           >
-            <X aria-hidden="true" className="size-5" />
+            <CloseIcon className="size-5" />
           </SheetClose>
         </SheetHeader>
 
@@ -130,9 +131,9 @@ export function ItemDetailSheet({
           <ItemMedia
             photoUrl={item.photo_url}
             alt={item.name}
+            category={item.category}
             sizes="(max-width: 640px) 100vw, 576px"
             muted={isOutOfStock}
-            iconClassName="size-12"
             className="aspect-[4/3] w-full rounded-2xl border border-border"
           />
 
@@ -152,10 +153,7 @@ export function ItemDetailSheet({
             <div className={cn(!item.locker_slot_code && "col-span-2")}>
               <dt className="text-xs font-medium text-ink-muted">Lokasi rak</dt>
               <dd className="mt-0.5 flex items-center gap-1.5 font-semibold text-ink-primary">
-                <MapPin
-                  aria-hidden="true"
-                  className="size-3.5 shrink-0 text-primary"
-                />
+                <PinLocationIcon className="size-3.5 shrink-0 text-primary" />
                 <span>{resolvedLocation}</span>
               </dd>
             </div>
@@ -187,7 +185,7 @@ export function ItemDetailSheet({
             <span className="font-semibold tabular-nums text-ink-primary">
               {MAX_ACTIVE_UNITS} unit
             </span>{" "}
-            per mahasiswa dengan durasi maksimal{" "}
+            per akun dengan durasi maksimal{" "}
             <span className="font-semibold tabular-nums text-ink-primary">
               {MAX_BORROW_DAYS} hari (WIB)
             </span>
@@ -209,10 +207,7 @@ export function ItemDetailSheet({
               role="alert"
               className="flex items-start gap-2 rounded-xl border border-status-danger-text/25 bg-status-danger-bg px-3 py-2.5 text-xs font-medium text-status-danger-text"
             >
-              <AlertCircle
-                aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0"
-              />
+              <AlertCircleIcon className="mt-0.5 size-4 shrink-0" />
               <span>{lastError.message}</span>
             </div>
           )}
@@ -241,11 +236,7 @@ export function ItemDetailSheet({
                   aria-label={`Kurangi jumlah ${item.name}`}
                   className="flex min-h-[48px] items-center justify-center text-primary transition-colors hover:bg-primary/10 active:bg-primary/15"
                 >
-                  <Minus
-                    aria-hidden="true"
-                    className="size-4"
-                    strokeWidth={2.4}
-                  />
+                  <MinusIcon className="size-4" strokeWidth={2.3} />
                 </button>
                 <span
                   aria-live="polite"
@@ -269,11 +260,7 @@ export function ItemDetailSheet({
                       : "text-primary hover:bg-primary/10 active:bg-primary/15",
                   )}
                 >
-                  <Plus
-                    aria-hidden="true"
-                    className="size-4"
-                    strokeWidth={2.4}
-                  />
+                  <PlusIcon className="size-4" strokeWidth={2.3} />
                 </button>
               </div>
               <Button

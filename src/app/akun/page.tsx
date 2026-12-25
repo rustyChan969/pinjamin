@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { AlertCircle } from "lucide-react";
+import { AlertCircleIcon } from "@/components/icons";
 import {
   AccountView,
   type CompletedLoanSummary,
@@ -98,18 +98,14 @@ export default async function AccountPage() {
         <div className="mx-auto max-w-2xl space-y-5">
           <section className="rounded-2xl border border-status-danger-text/30 bg-status-danger-bg p-5 sm:p-6">
             <div className="flex items-start gap-3">
-              <AlertCircle
-                aria-hidden="true"
-                className="mt-0.5 size-5 shrink-0 text-status-danger-text"
-              />
+              <AlertCircleIcon className="mt-0.5 size-5 shrink-0 text-status-danger-text" />
               <div className="space-y-3">
                 <h1 className="font-heading text-xl font-bold text-ink-primary">
-                  Koneksi basis data belum tersedia
+                  Layanan akun sementara belum tersedia
                 </h1>
                 <p className="text-sm leading-relaxed text-ink-secondary">
-                  Lengkapi konfigurasi NEXT_PUBLIC_SUPABASE_URL dan
-                  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY untuk mengakses akun
-                  mahasiswa.
+                  Sistem sedang belum terhubung ke layanan data. Silakan muat
+                  ulang halaman beberapa saat lagi atau hubungi pengelola.
                 </p>
                 <a
                   href="/akun"
@@ -151,10 +147,7 @@ export default async function AccountPage() {
         <div className="mx-auto max-w-2xl space-y-5">
           <section className="rounded-2xl border border-status-danger-text/30 bg-status-danger-bg p-5 sm:p-6">
             <div className="flex items-start gap-3">
-              <AlertCircle
-                aria-hidden="true"
-                className="mt-0.5 size-5 shrink-0 text-status-danger-text"
-              />
+              <AlertCircleIcon className="mt-0.5 size-5 shrink-0 text-status-danger-text" />
               <div className="space-y-3">
                 <h1 className="font-heading text-xl font-bold text-ink-primary">
                   Gagal memuat halaman akun

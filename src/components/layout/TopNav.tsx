@@ -3,15 +3,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { m } from "motion/react";
+import type { CatalogSortMode } from "@/components/catalog/filter-items";
 import {
-  Check,
-  Search,
-  SlidersHorizontal,
-  X,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
+  CheckCircleIcon,
+  CloseIcon,
+  FilterSlidersIcon,
+  PlusIcon,
+  SearchIcon,
+  SortIcon,
+} from "@/components/icons";
 import { useCart } from "@/components/layout/CartProvider";
-import { ITEM_CATEGORIES } from "@/lib/domain/constants";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 interface TopNavProps {
@@ -26,6 +29,28 @@ const DESKTOP_NAV_ITEMS = [
   { href: "/akun", label: "Akun" },
 ] as const;
 
+const SORT_OPTIONS: ReadonlyArray<{
+  value: CatalogSortMode;
+  label: string;
+  description: string;
+}> = [
+  {
+    value: "newest",
+    label: "Terbaru di rak",
+    description: "Urutkan dari barang yang paling baru ditambahkan",
+  },
+  {
+    value: "stock_desc",
+    label: "Stok terbanyak",
+    description: "Tampilkan barang dengan unit tersedia paling banyak dulu",
+  },
+  {
+    value: "name_asc",
+    label: "Nama A sampai Z",
+    description: "Urutkan katalog berdasarkan abjad nama barang",
+  },
+];
+
 export function TopNav({
   activeLoansCount = 0,
   hasOverdue = false,
@@ -36,12 +61,11 @@ export function TopNav({
   const {
     searchQuery,
     setSearchQuery,
-    selectedCategory,
-    setSelectedCategory,
     onlyAvailable,
     setOnlyAvailable,
-    hasActiveFilters,
-    resetFilters,
+    sortBy,
+    setSortBy,
+    hasOverlayFilters,
   } = useCart();
 
   const [rawFilterOpen, setRawFilterOpen] = useState(false);
@@ -74,13 +98,13 @@ export function TopNav({
   const badgeLabel = activeLoansCount > 9 ? "9+" : String(activeLoansCount);
 
   return (
-    <header className="sticky top-0 z-40 h-[62px] w-full border-b border-border bg-surface">
+    <header className="sticky top-0 z-40 h-[62px] w-full border-b border-border bg-surface/95 backdrop-blur-sm">
       <div className="mx-auto flex h-full w-full max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
         <div className="flex shrink-0 items-center gap-6">
           <Link
             href="/"
             onClick={() => closeFilter(false)}
-            className="inline-flex min-h-[44px] items-center rounded-lg px-1 -ml-1 font-heading text-xl font-extrabold tracking-[-0.03em] whitespace-nowrap text-ink-primary transition-opacity hover:opacity-85"
+            className="-ml-1 inline-flex min-h-[44px] items-center rounded-lg px-1 font-heading text-xl font-extrabold tracking-[-0.03em] whitespace-nowrap text-ink-primary transition-opacity hover:opacity-85"
           >
             pinjam<span className="text-primary">.in</span>
           </Link>
@@ -128,7 +152,13 @@ export function TopNav({
                     </>
                   )}
                   {isActive && (
-                    <span
+                    <m.span
+                      layoutId="desktop-nav-underline"
+                      transition={{
+                        type: "spring",
+                        stiffness: 480,
+                        damping: 36,
+                      }}
                       aria-hidden="true"
                       className="absolute inset-x-3 bottom-0 h-[3px] rounded-t-full bg-primary"
                     />
@@ -139,12 +169,9 @@ export function TopNav({
           </nav>
         </div>
 
-        {isCatalogRoute && (
-          <div className="relative flex h-11 min-w-0 flex-1 items-center rounded-full border border-border-strong bg-surface-subtle pl-3 transition-colors focus-within:border-primary focus-within:bg-surface focus-within:ring-2 focus-within:ring-primary/20 lg:w-80 lg:flex-initial">
-            <Search
-              aria-hidden="true"
-              className="size-4 shrink-0 text-ink-secondary"
-            />
+        {isCatalogRoute ? (
+          <div className="relative flex h-11 min-w-0 flex-1 items-center rounded-full border border-border-strong bg-surface-subtle pl-3 transition-colors focus-within:border-primary focus-within:bg-surface focus-within:ring-2 focus-within:ring-primary/20 lg:w-84 lg:flex-initial">
+            <SearchIcon className="size-4 shrink-0 text-ink-secondary" />
             <label htmlFor="catalog-search-input" className="sr-only">
               Cari barang di katalog
             </label>
@@ -155,7 +182,7 @@ export function TopNav({
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder="Cari barang..."
               autoComplete="off"
-              className="h-full w-full min-w-0 bg-transparent px-2 text-base text-ink-primary placeholder:text-ink-secondary focus:outline-none md:text-sm [&::-webkit-search-cancel-button]:hidden"
+              className="h-full w-full min-w-0 bg-transparent px-2 text-base text-ink-primary placeholder:text-ink-muted focus:outline-none md:text-sm [&::-webkit-search-cancel-button]:hidden"
             />
             {searchQuery.length > 0 && (
               <button
@@ -164,35 +191,53 @@ export function TopNav({
                 aria-label="Hapus pencarian"
                 className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-border/60 hover:text-ink-primary"
               >
-                <X aria-hidden="true" className="size-4" />
+                <CloseIcon className="size-4" />
               </button>
             )}
             <button
               ref={filterButtonRef}
               type="button"
               onClick={() => setRawFilterOpen((prev) => !prev)}
-              aria-label="Buka filter kategori dan stok"
+              aria-label="Buka filter ketersediaan dan urutan"
               aria-expanded={isFilterOpen}
               aria-controls="catalog-filter-dropdown"
               className={cn(
                 "relative inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors",
-                isFilterOpen || hasActiveFilters
+                isFilterOpen || hasOverlayFilters
                   ? "text-primary hover:bg-blue-soft"
                   : "text-ink-primary hover:bg-blue-soft hover:text-primary",
               )}
             >
-              <SlidersHorizontal
-                aria-hidden="true"
-                data-open={isFilterOpen}
-                className="filter-trigger-icon size-4"
+              <FilterSlidersIcon
+                active={isFilterOpen || hasOverlayFilters}
+                className="size-4"
               />
-              {hasActiveFilters && (
+              {hasOverlayFilters && (
                 <span
                   aria-hidden="true"
                   className="absolute right-2.5 top-2.5 size-2 rounded-full bg-primary ring-2 ring-surface-subtle"
                 />
               )}
             </button>
+          </div>
+        ) : (
+          <div className="hidden items-center lg:flex">
+            {pathname.startsWith("/donasi") ? (
+              <Link
+                href="/"
+                className="inline-flex min-h-[44px] items-center rounded-xl border border-border-strong bg-surface px-3.5 text-sm font-semibold text-ink-primary transition-colors hover:bg-surface-subtle"
+              >
+                Lihat Katalog
+              </Link>
+            ) : (
+              <Link
+                href="/donasi"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border-strong bg-surface px-3.5 text-sm font-semibold text-ink-primary transition-colors hover:border-primary hover:bg-blue-soft hover:text-primary"
+              >
+                <PlusIcon className="size-4" />
+                <span>Donasi Barang</span>
+              </Link>
+            )}
           </div>
         )}
       </div>
@@ -209,7 +254,7 @@ export function TopNav({
             id="catalog-filter-dropdown"
             role="dialog"
             aria-modal="false"
-            aria-label="Filter kategori dan ketersediaan barang"
+            aria-label="Filter ketersediaan dan urutan katalog"
             aria-hidden={!isFilterOpen}
             inert={!isFilterOpen}
             data-open={isFilterOpen}
@@ -217,105 +262,164 @@ export function TopNav({
           >
             <div className="mx-auto w-full max-w-5xl px-4 pb-5 pt-4 sm:px-6">
               <div className="mb-4 flex items-center justify-between gap-2">
-                <h2 className="font-heading text-base font-bold text-ink-primary">
-                  Filter Katalog
-                </h2>
+                <div className="flex items-center gap-2">
+                  <SortIcon className="size-4 text-primary" />
+                  <h2 className="font-heading text-base font-bold text-ink-primary">
+                    Filter &amp; Urutkan
+                  </h2>
+                </div>
                 <button
                   type="button"
                   onClick={() => closeFilter(true)}
-                  aria-label="Tutup filter"
+                  aria-label="Tutup panel filter"
                   className="inline-flex size-11 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink-primary"
                 >
-                  <X aria-hidden="true" className="size-5" />
+                  <CloseIcon className="size-5" />
                 </button>
               </div>
 
-              <fieldset className="mb-4">
-                <legend className="mb-2 text-xs font-semibold text-ink-secondary">
-                  Kategori
-                </legend>
-                <div className="flex flex-wrap gap-2">
-                  {(["Semua", ...ITEM_CATEGORIES] as const).map((category) => {
-                    const selected = selectedCategory === category;
-                    return (
-                      <button
-                        key={category}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() => setSelectedCategory(category)}
-                        className={cn(
-                          "inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 text-sm transition-colors",
-                          selected
-                            ? "border-primary bg-blue-soft font-semibold text-primary"
-                            : "border-border-strong bg-surface font-medium text-ink-primary hover:bg-surface-subtle",
-                        )}
-                      >
-                        {selected && (
-                          <Check aria-hidden="true" className="size-3.5" />
-                        )}
-                        <span>{category}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </fieldset>
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                <fieldset>
+                  <legend className="mb-2 text-xs font-semibold text-ink-secondary">
+                    Ketersediaan stok
+                  </legend>
+                  <div className="space-y-2">
+                    {[
+                      {
+                        value: false,
+                        label: "Tampilkan semua barang",
+                        description:
+                          "Termasuk barang yang saat ini sedang dipinjam",
+                      },
+                      {
+                        value: true,
+                        label: "Hanya yang siap dipinjam",
+                        description:
+                          "Sembunyikan barang yang stoknya sedang kosong",
+                      },
+                    ].map((option) => {
+                      const selected = onlyAvailable === option.value;
+                      return (
+                        <button
+                          key={String(option.value)}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => setOnlyAvailable(option.value)}
+                          className={cn(
+                            "flex min-h-[52px] w-full items-center justify-between gap-3 rounded-2xl border px-4 py-2.5 text-left transition-colors",
+                            selected
+                              ? "border-primary/40 bg-blue-soft text-primary"
+                              : "border-transparent bg-surface-subtle text-ink-primary hover:bg-border/45",
+                          )}
+                        >
+                          <span className="min-w-0">
+                            <span className="block text-sm font-semibold">
+                              {option.label}
+                            </span>
+                            <span
+                              className={cn(
+                                "block text-xs",
+                                selected
+                                  ? "text-primary/85"
+                                  : "text-ink-secondary",
+                              )}
+                            >
+                              {option.description}
+                            </span>
+                          </span>
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              "flex size-5 shrink-0 items-center justify-center rounded-full border",
+                              selected
+                                ? "border-primary bg-primary text-surface"
+                                : "border-border-strong bg-surface",
+                            )}
+                          >
+                            {selected && (
+                              <span className="size-2 rounded-full bg-surface" />
+                            )}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
 
-              <fieldset className="mb-5">
-                <legend className="mb-2 text-xs font-semibold text-ink-secondary">
-                  Ketersediaan
-                </legend>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    aria-pressed={!onlyAvailable}
-                    onClick={() => setOnlyAvailable(false)}
-                    className={cn(
-                      "inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 text-sm transition-colors",
-                      !onlyAvailable
-                        ? "border-primary bg-blue-soft font-semibold text-primary"
-                        : "border-border-strong bg-surface font-medium text-ink-primary hover:bg-surface-subtle",
-                    )}
-                  >
-                    {!onlyAvailable && (
-                      <Check aria-hidden="true" className="size-3.5" />
-                    )}
-                    <span>Semua barang</span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={onlyAvailable}
-                    onClick={() => setOnlyAvailable(true)}
-                    className={cn(
-                      "inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 text-sm transition-colors",
-                      onlyAvailable
-                        ? "border-primary bg-blue-soft font-semibold text-primary"
-                        : "border-border-strong bg-surface font-medium text-ink-primary hover:bg-surface-subtle",
-                    )}
-                  >
-                    {onlyAvailable && (
-                      <Check aria-hidden="true" className="size-3.5" />
-                    )}
-                    <span>Tersedia saja</span>
-                  </button>
-                </div>
-              </fieldset>
+                <fieldset>
+                  <legend className="mb-2 text-xs font-semibold text-ink-secondary">
+                    Urutkan daftar
+                  </legend>
+                  <div className="space-y-2">
+                    {SORT_OPTIONS.map((option) => {
+                      const selected = sortBy === option.value;
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => setSortBy(option.value)}
+                          className={cn(
+                            "flex min-h-[52px] w-full items-center justify-between gap-3 rounded-2xl border px-4 py-2.5 text-left transition-colors",
+                            selected
+                              ? "border-primary/40 bg-blue-soft text-primary"
+                              : "border-transparent bg-surface-subtle text-ink-primary hover:bg-border/45",
+                          )}
+                        >
+                          <span className="min-w-0">
+                            <span className="block text-sm font-semibold">
+                              {option.label}
+                            </span>
+                            <span
+                              className={cn(
+                                "block text-xs",
+                                selected
+                                  ? "text-primary/85"
+                                  : "text-ink-secondary",
+                              )}
+                            >
+                              {option.description}
+                            </span>
+                          </span>
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              "flex size-5 shrink-0 items-center justify-center rounded-full border",
+                              selected
+                                ? "border-primary bg-primary text-surface"
+                                : "border-border-strong bg-surface",
+                            )}
+                          >
+                            {selected && (
+                              <CheckCircleIcon className="size-3.5 text-surface" />
+                            )}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              </div>
 
-              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={!hasActiveFilters}
-                  onClick={() => resetFilters()}
-                  className="min-h-[44px] rounded-xl px-4 text-sm font-semibold"
+                  disabled={!hasOverlayFilters}
+                  onClick={() => {
+                    setOnlyAvailable(false);
+                    setSortBy("newest");
+                  }}
+                  className="min-h-[44px] rounded-xl border-border-strong px-4 text-sm font-semibold"
                 >
-                  Reset filter
+                  Reset pilihan
                 </Button>
                 <Button
                   type="button"
                   onClick={() => closeFilter(true)}
                   className="min-h-[44px] rounded-xl px-5 text-sm font-semibold hover:bg-blue-primary-hover"
                 >
-                  Tampilkan hasil
+                  Terapkan
                 </Button>
               </div>
             </div>

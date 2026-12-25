@@ -3,15 +3,18 @@
 import { useId, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  AlertCircle,
-  AlertTriangle,
-  CheckCircle2,
-  Loader2,
-  LogOut,
-  Package,
-} from "lucide-react";
+import { toast } from "sonner";
 import { HelpRackCard } from "@/components/account/HelpRackCard";
+import {
+  AlertCircleIcon,
+  AlertTriangleIcon,
+  CheckCircleIcon,
+  DonateIcon,
+  MiscBoxIcon,
+  ReturnIcon,
+  SignOutIcon,
+  SpinnerIcon,
+} from "@/components/icons";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -124,38 +127,45 @@ function getInitials(fullName: string, nim: string, email: string): string {
 function getDonationStatusMeta(status: ItemStatus): {
   label: string;
   className: string;
+  dotClass: string;
 } {
   if (status === "published") {
     return {
       label: "Tayang",
       className: "bg-status-ok-bg text-status-ok-text",
+      dotClass: "bg-status-ok-text",
     };
   }
   if (status === "pending_review") {
     return {
       label: "Menunggu tinjauan",
       className: "bg-status-warn-bg text-status-warn-text",
+      dotClass: "bg-status-warn-text",
     };
   }
   return {
     label: "Diarsipkan",
     className: "bg-surface-subtle text-ink-secondary",
+    dotClass: "bg-ink-muted",
   };
 }
 
 function getLoanStatusMeta(status: "completed" | "cancelled"): {
   label: string;
   className: string;
+  dotClass: string;
 } {
   if (status === "completed") {
     return {
       label: "Selesai",
       className: "bg-status-ok-bg text-status-ok-text",
+      dotClass: "bg-status-ok-text",
     };
   }
   return {
     label: "Dibatalkan",
     className: "bg-surface-subtle text-ink-secondary",
+    dotClass: "bg-ink-muted",
   };
 }
 
@@ -253,6 +263,7 @@ export function AccountView({
       setSavedFullName(persistedName);
       setFullNameInput(persistedName);
       setSaveSuccess("Nama lengkap berhasil disimpan.");
+      toast.success("Nama lengkap berhasil disimpan");
       router.refresh();
     } catch {
       setSaveError(
@@ -268,7 +279,7 @@ export function AccountView({
 
     if (!hasSupabaseConfig) {
       setSignOutError(
-        "Konfigurasi Supabase belum lengkap sehingga sesi tidak dapat diakhiri.",
+        "Layanan sesi sementara belum tersedia sehingga akun tidak dapat keluar.",
       );
       return;
     }
@@ -311,78 +322,91 @@ export function AccountView({
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
+    <div className="mx-auto max-w-2xl space-y-6">
+      {/* Opsi 3A: Royal Blue Campus Pass Hero Card */}
       <section
         aria-labelledby={profileHeadingId}
-        className="rounded-2xl border border-border bg-surface p-5 sm:p-6"
+        className="relative overflow-hidden rounded-3xl bg-primary p-5 text-primary-foreground shadow-overlay sm:p-6"
       >
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        {/* Pola garis loker halus khusus sebagai tekstur kartu identitas */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 240 160"
+          fill="none"
+          className="pointer-events-none absolute -right-6 -top-6 h-44 w-56 opacity-15"
+        >
+          <rect x="20" y="16" width="60" height="60" rx="10" stroke="white" strokeWidth="2" />
+          <rect x="92" y="16" width="60" height="60" rx="10" stroke="white" strokeWidth="2" />
+          <rect x="164" y="16" width="60" height="60" rx="10" stroke="white" strokeWidth="2" />
+          <rect x="92" y="88" width="60" height="60" rx="10" stroke="white" strokeWidth="2" />
+          <rect x="164" y="88" width="60" height="60" rx="10" stroke="white" strokeWidth="2" />
+        </svg>
+
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 items-center gap-3.5">
             <div
               aria-hidden="true"
-              className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-blue-soft font-heading text-lg font-bold text-primary"
+              className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-surface font-heading text-xl font-extrabold text-primary"
             >
               {initials}
             </div>
             <div className="min-w-0 space-y-0.5">
               <h1
                 id={profileHeadingId}
-                className={cn(
-                  "truncate font-heading text-xl font-bold tracking-tight sm:text-2xl",
-                  savedFullName ? "text-ink-primary" : "text-ink-secondary",
-                )}
+                className="truncate font-heading text-xl font-bold tracking-tight text-surface sm:text-2xl"
               >
-                {savedFullName || "Belum diisi"}
+                {savedFullName || "Lengkapi nama kamu"}
               </h1>
-              <p className="truncate text-sm text-ink-secondary">{email}</p>
+              <p className="truncate text-sm text-blue-on-dark-muted">{email}</p>
               {normalizedNim.length > 0 && (
-                <p className="text-xs font-semibold tabular-nums text-ink-muted">
+                <p className="pt-0.5 text-xs font-semibold tabular-nums text-blue-on-dark-muted">
                   NIM {normalizedNim}
                 </p>
               )}
             </div>
           </div>
 
-          <Button
+          <button
             type="button"
-            variant="outline"
             onClick={handleSignOut}
             disabled={signingOut}
-            className="min-h-[44px] shrink-0 gap-2 self-start rounded-xl border-border-strong bg-surface px-4 text-sm font-semibold text-ink-primary hover:bg-surface-subtle"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 self-start rounded-xl border border-white/25 bg-white/12 px-4 text-sm font-semibold text-surface transition-colors hover:bg-white/20 disabled:opacity-60"
           >
             {signingOut ? (
-              <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+              <SpinnerIcon className="size-4 animate-spin" />
             ) : (
-              <LogOut aria-hidden="true" className="size-4" />
+              <SignOutIcon className="size-4" />
             )}
             <span>{signingOut ? "Keluar..." : "Keluar"}</span>
-          </Button>
+          </button>
         </div>
 
         {signOutError && (
-          <Alert className="mt-4 border-status-danger-text/30 bg-status-danger-bg text-status-danger-text">
-            <AlertCircle aria-hidden="true" />
-            <AlertDescription className="text-status-danger-text">
-              {signOutError}
-            </AlertDescription>
-          </Alert>
+          <div
+            role="alert"
+            className="relative mt-4 flex items-start gap-2 rounded-xl bg-status-danger-bg px-3.5 py-2.5 text-xs font-semibold text-status-danger-text"
+          >
+            <AlertCircleIcon className="mt-0.5 size-4 shrink-0" />
+            <span>{signOutError}</span>
+          </div>
         )}
 
-        <div className="mt-5 border-t border-border pt-4">
+        <div className="relative mt-5 border-t border-white/20 pt-4">
           {openLoansError ? (
-            <Alert className="border-status-danger-text/30 bg-status-danger-bg text-status-danger-text">
-              <AlertCircle aria-hidden="true" />
-              <AlertDescription className="text-status-danger-text">
-                {openLoansError}
-              </AlertDescription>
-            </Alert>
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-xl bg-status-danger-bg px-3.5 py-2.5 text-xs font-semibold text-status-danger-text"
+            >
+              <AlertCircleIcon className="mt-0.5 size-4 shrink-0" />
+              <span>{openLoansError}</span>
+            </div>
           ) : (
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="text-sm font-medium text-ink-secondary">
+                <span className="text-xs font-medium text-blue-on-dark-muted">
                   Kuota pinjaman aktif
                 </span>
-                <span className="font-heading text-base font-bold tabular-nums text-ink-primary">
+                <span className="font-heading text-base font-bold tabular-nums text-surface">
                   {activeUnitsCount} / {MAX_ACTIVE_UNITS} unit
                 </span>
               </div>
@@ -393,64 +417,67 @@ export function AccountView({
                 aria-valuemin={0}
                 aria-valuemax={MAX_ACTIVE_UNITS}
                 aria-valuenow={Math.min(activeUnitsCount, MAX_ACTIVE_UNITS)}
-                className="h-2 w-full overflow-hidden rounded-full bg-surface-subtle"
+                className="h-2 w-full overflow-hidden rounded-full bg-white/25"
               >
                 <div
                   className={cn(
-                    "h-full rounded-full transition-all",
-                    hasOverdue ? "bg-status-danger-text" : "bg-primary",
+                    "h-full rounded-full transition-all duration-300",
+                    hasOverdue ? "bg-illust-amber" : "bg-surface",
                   )}
                   style={{ width: `${quotaPercent}%` }}
                 />
               </div>
 
               {hasOverdue ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-status-danger-bg px-3.5 py-2.5 text-sm text-status-danger-text">
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-status-danger-bg px-3.5 py-2.5 text-xs font-semibold text-status-danger-text">
                   <div className="flex items-start gap-2">
-                    <AlertTriangle
-                      aria-hidden="true"
-                      className="mt-0.5 size-4 shrink-0"
-                    />
-                    <span className="font-medium">
+                    <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
+                    <span>
                       Ada pinjaman melewati jatuh tempo. Kembalikan terlebih
                       dahulu sebelum meminjam lagi.
                     </span>
                   </div>
                   <Link
                     href="/kembalikan"
-                    className="inline-flex min-h-[44px] items-center rounded-lg px-2 text-sm font-semibold text-status-danger-text underline underline-offset-4"
+                    className="inline-flex min-h-[44px] items-center rounded-lg px-2 font-bold text-status-danger-text underline underline-offset-4"
                   >
                     Kelola pengembalian
                   </Link>
                 </div>
               ) : activeLoansCount > 0 ? (
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs text-ink-secondary">
-                    <span className="font-semibold tabular-nums text-ink-primary">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                  <p className="text-xs text-blue-on-dark-muted">
+                    <span className="font-bold tabular-nums text-surface">
                       {activeLoansCount}
                     </span>{" "}
                     transaksi pinjaman sedang berjalan.
                   </p>
                   <Link
                     href="/kembalikan"
-                    className="inline-flex min-h-[44px] items-center text-xs font-semibold text-primary hover:underline"
+                    className="inline-flex min-h-[44px] items-center text-xs font-bold text-surface underline underline-offset-4 hover:text-blue-on-dark-muted"
                   >
                     Lihat pinjaman aktif
                   </Link>
                 </div>
               ) : (
-                <p className="text-xs text-ink-muted">
-                  Tidak ada pinjaman aktif saat ini.
+                <p className="text-xs text-blue-on-dark-muted">
+                  Tidak ada pinjaman aktif. Kuota penuh siap digunakan.
                 </p>
               )}
             </div>
           )}
         </div>
+      </section>
 
+      {/* Pengaturan Nama Profil */}
+      <section className="space-y-2.5">
+        <h2 className="px-1 font-heading text-base font-bold text-ink-primary">
+          Data Profil
+        </h2>
         <form
           onSubmit={handleSaveName}
           noValidate
-          className="mt-5 space-y-3 border-t border-border pt-4"
+          className="space-y-3 rounded-2xl border border-border bg-surface p-4 sm:p-5"
         >
           <div className="space-y-1.5">
             <Label
@@ -487,7 +514,7 @@ export function AccountView({
                 className="min-h-[44px] shrink-0 gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-blue-primary-hover"
               >
                 {savingName ? (
-                  <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                  <SpinnerIcon className="size-4 animate-spin" />
                 ) : null}
                 <span>{savingName ? "Menyimpan..." : "Simpan nama"}</span>
               </Button>
@@ -499,7 +526,7 @@ export function AccountView({
 
           {saveError && (
             <Alert className="border-status-danger-text/30 bg-status-danger-bg text-status-danger-text">
-              <AlertCircle aria-hidden="true" />
+              <AlertCircleIcon className="size-4" />
               <AlertDescription className="text-status-danger-text">
                 {saveError}
               </AlertDescription>
@@ -512,174 +539,214 @@ export function AccountView({
               aria-live="polite"
               className="flex items-center gap-2 rounded-xl bg-status-ok-bg px-3.5 py-2.5 text-sm font-medium text-status-ok-text"
             >
-              <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
+              <CheckCircleIcon active className="size-4 shrink-0" />
               <span>{saveSuccess}</span>
             </div>
           )}
         </form>
       </section>
 
-      <section
-        aria-labelledby={loanHistoryHeadingId}
-        className="rounded-2xl border border-border bg-surface p-5 sm:p-6"
-      >
-        <div className="flex items-baseline justify-between gap-2">
+      {/* Riwayat Pinjaman Selesai (Gaya Revolut #15: Heading di kanvas + 1 kartu daftar bersih) */}
+      <section aria-labelledby={loanHistoryHeadingId} className="space-y-2.5">
+        <div className="flex items-baseline justify-between gap-2 px-1">
           <h2
             id={loanHistoryHeadingId}
-            className="font-heading text-lg font-bold text-ink-primary"
+            className="font-heading text-base font-bold text-ink-primary"
           >
-            Riwayat Pinjaman Selesai
+            Riwayat Pinjaman
           </h2>
           {!completedLoansError && completedLoans.length > 0 && (
             <span className="text-xs font-medium tabular-nums text-ink-muted">
-              {completedLoans.length} terakhir
+              {completedLoans.length} transaksi terakhir
             </span>
           )}
         </div>
 
-        {completedLoansError ? (
-          <Alert className="mt-4 border-status-danger-text/30 bg-status-danger-bg text-status-danger-text">
-            <AlertCircle aria-hidden="true" />
-            <AlertDescription className="text-status-danger-text">
-              {completedLoansError}
-            </AlertDescription>
-          </Alert>
-        ) : completedLoans.length === 0 ? (
-          <div className="mt-4 rounded-xl bg-surface-warm p-4 text-sm text-ink-secondary">
-            <p>Belum ada riwayat pinjaman yang selesai atau dibatalkan.</p>
-            <Link
-              href="/"
-              className="mt-2 inline-flex min-h-[44px] items-center font-semibold text-primary hover:underline"
-            >
-              Lihat katalog barang
-            </Link>
-          </div>
-        ) : (
-          <ul className="mt-3 divide-y divide-border">
-            {completedLoans.map((loan) => {
-              const statusMeta = getLoanStatusMeta(loan.status);
-              const itemsText =
-                loan.items.length > 0
-                  ? loan.items
-                      .map((entry) => {
-                        const label = entry.name ?? "Barang tidak lagi tersedia";
-                        return entry.quantity > 1
-                          ? `${label} (${entry.quantity})`
-                          : label;
-                      })
-                      .join(", ")
-                  : "Rincian barang tidak tersedia";
-              const closedAt =
-                loan.status === "cancelled"
-                  ? loan.cancelled_at
-                  : loan.completed_at;
-              const hasDamagedReturn = loan.items.some(
-                (entry) => entry.return_condition === "damaged",
-              );
+        <div className="rounded-2xl border border-border bg-surface p-2 sm:p-3">
+          {completedLoansError ? (
+            <div className="p-2">
+              <Alert className="border-status-danger-text/30 bg-status-danger-bg text-status-danger-text">
+                <AlertCircleIcon className="size-4" />
+                <AlertDescription className="text-status-danger-text">
+                  {completedLoansError}
+                </AlertDescription>
+              </Alert>
+            </div>
+          ) : completedLoans.length === 0 ? (
+            <div className="rounded-xl bg-surface-warm p-4 text-sm text-ink-secondary">
+              <p>Belum ada riwayat pinjaman yang selesai atau dibatalkan.</p>
+              <Link
+                href="/"
+                className="mt-1 inline-flex min-h-[44px] items-center font-semibold text-primary hover:underline"
+              >
+                Lihat katalog barang
+              </Link>
+            </div>
+          ) : (
+            <ul className="space-y-1">
+              {completedLoans.map((loan) => {
+                const statusMeta = getLoanStatusMeta(loan.status);
+                const itemsText =
+                  loan.items.length > 0
+                    ? loan.items
+                        .map((entry) => {
+                          const label =
+                            entry.name ?? "Barang tidak lagi tersedia";
+                          return entry.quantity > 1
+                            ? `${label} (${entry.quantity})`
+                            : label;
+                        })
+                        .join(", ")
+                    : "Rincian barang tidak tersedia";
+                const closedAt =
+                  loan.status === "cancelled"
+                    ? loan.cancelled_at
+                    : loan.completed_at;
+                const hasDamagedReturn = loan.items.some(
+                  (entry) => entry.return_condition === "damaged",
+                );
 
-              return (
-                <li key={loan.id} className="space-y-1.5 py-3.5 first:pt-2 last:pb-1">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-heading text-sm font-bold tabular-nums text-ink-primary">
-                      {loan.loan_code}
-                    </span>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {hasDamagedReturn && (
-                        <Badge className="bg-status-warn-bg text-status-warn-text">
-                          Ada kendala
-                        </Badge>
-                      )}
-                      <Badge className={statusMeta.className}>
-                        {statusMeta.label}
-                      </Badge>
+                return (
+                  <li
+                    key={loan.id}
+                    className="flex items-start gap-3 rounded-xl px-2.5 py-3 transition-colors hover:bg-surface-subtle/60"
+                  >
+                    <div
+                      aria-hidden="true"
+                      className="relative mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-ink-secondary"
+                    >
+                      <ReturnIcon className="size-[18px]" />
+                      <span
+                        className={cn(
+                          "absolute -bottom-0.5 -right-0.5 size-3 rounded-full ring-2 ring-surface",
+                          hasDamagedReturn
+                            ? "bg-status-warn-text"
+                            : statusMeta.dotClass,
+                        )}
+                      />
                     </div>
-                  </div>
-                  <p className="text-sm text-ink-primary">{itemsText}</p>
-                  <p className="text-xs tabular-nums text-ink-muted">
-                    Dipinjam {formatWibTimestamp(loan.borrowed_at)} · Jatuh
-                    tempo {formatCalendarDate(loan.due_date)}
-                    {closedAt
-                      ? ` · ${loan.status === "cancelled" ? "Dibatalkan" : "Selesai"} ${formatWibTimestamp(closedAt)}`
-                      : ""}
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-heading text-sm font-bold tabular-nums text-ink-primary">
+                          {loan.loan_code}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {hasDamagedReturn && (
+                            <Badge className="bg-status-warn-bg text-status-warn-text">
+                              Ada kendala
+                            </Badge>
+                          )}
+                          <Badge className={statusMeta.className}>
+                            {statusMeta.label}
+                          </Badge>
+                        </div>
+                      </div>
+                      <p className="text-sm text-ink-primary">{itemsText}</p>
+                      <p className="text-xs tabular-nums text-ink-muted">
+                        Dipinjam {formatWibTimestamp(loan.borrowed_at)}, jatuh
+                        tempo {formatCalendarDate(loan.due_date)}
+                        {closedAt
+                          ? `, ${loan.status === "cancelled" ? "dibatalkan" : "selesai"} ${formatWibTimestamp(closedAt)}`
+                          : ""}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
       </section>
 
-      <section
-        aria-labelledby={donationHistoryHeadingId}
-        className="rounded-2xl border border-border bg-surface p-5 sm:p-6"
-      >
-        <div className="flex items-baseline justify-between gap-2">
+      {/* Riwayat Donasi (Gaya Revolut #15) */}
+      <section aria-labelledby={donationHistoryHeadingId} className="space-y-2.5">
+        <div className="flex items-baseline justify-between gap-2 px-1">
           <h2
             id={donationHistoryHeadingId}
-            className="font-heading text-lg font-bold text-ink-primary"
+            className="font-heading text-base font-bold text-ink-primary"
           >
             Riwayat Donasi
           </h2>
           {!donationsError && donations.length > 0 && (
             <span className="text-xs font-medium tabular-nums text-ink-muted">
-              {donations.length} terakhir
+              {donations.length} donasi terakhir
             </span>
           )}
         </div>
 
-        {donationsError ? (
-          <Alert className="mt-4 border-status-danger-text/30 bg-status-danger-bg text-status-danger-text">
-            <AlertCircle aria-hidden="true" />
-            <AlertDescription className="text-status-danger-text">
-              {donationsError}
-            </AlertDescription>
-          </Alert>
-        ) : donations.length === 0 ? (
-          <div className="mt-4 rounded-xl bg-surface-warm p-4 text-sm text-ink-secondary">
-            <div className="flex items-start gap-2.5">
-              <Package
-                aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0 text-ink-secondary"
-              />
-              <div>
-                <p>Belum ada barang yang kamu donasikan.</p>
-                <Link
-                  href="/donasi"
-                  className="mt-1 inline-flex min-h-[44px] items-center font-semibold text-primary hover:underline"
-                >
-                  Donasi barang sekarang
-                </Link>
+        <div className="rounded-2xl border border-border bg-surface p-2 sm:p-3">
+          {donationsError ? (
+            <div className="p-2">
+              <Alert className="border-status-danger-text/30 bg-status-danger-bg text-status-danger-text">
+                <AlertCircleIcon className="size-4" />
+                <AlertDescription className="text-status-danger-text">
+                  {donationsError}
+                </AlertDescription>
+              </Alert>
+            </div>
+          ) : donations.length === 0 ? (
+            <div className="rounded-xl bg-surface-warm p-4 text-sm text-ink-secondary">
+              <div className="flex items-start gap-2.5">
+                <MiscBoxIcon className="mt-0.5 size-4 shrink-0 text-ink-secondary" />
+                <div>
+                  <p>Belum ada barang yang kamu donasikan.</p>
+                  <Link
+                    href="/donasi"
+                    className="mt-1 inline-flex min-h-[44px] items-center font-semibold text-primary hover:underline"
+                  >
+                    Donasi barang sekarang
+                  </Link>
+                </div>
               </div>
             </div>
-          </div>
-        ) : (
-          <ul className="mt-3 divide-y divide-border">
-            {donations.map((item) => {
-              const statusMeta = getDonationStatusMeta(item.status);
-              return (
-                <li key={item.id} className="space-y-1.5 py-3.5 first:pt-2 last:pb-1">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-heading text-sm font-bold text-ink-primary">
-                      {item.name}
-                    </span>
-                    <Badge className={statusMeta.className}>
-                      {statusMeta.label}
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-ink-secondary">
-                    {item.category} · {item.condition} ·{" "}
-                    <span className="tabular-nums">
-                      {item.quantity_total} unit
-                    </span>
-                  </p>
-                  <p className="text-xs tabular-nums text-ink-muted">
-                    Dicatat {formatWibTimestamp(item.created_at)}
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+          ) : (
+            <ul className="space-y-1">
+              {donations.map((item) => {
+                const statusMeta = getDonationStatusMeta(item.status);
+                return (
+                  <li
+                    key={item.id}
+                    className="flex items-start gap-3 rounded-xl px-2.5 py-3 transition-colors hover:bg-surface-subtle/60"
+                  >
+                    <div
+                      aria-hidden="true"
+                      className="relative mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-full bg-blue-soft text-primary"
+                    >
+                      <DonateIcon className="size-[18px]" />
+                      <span
+                        className={cn(
+                          "absolute -bottom-0.5 -right-0.5 size-3 rounded-full ring-2 ring-surface",
+                          statusMeta.dotClass,
+                        )}
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-heading text-sm font-bold text-ink-primary">
+                          {item.name}
+                        </span>
+                        <Badge className={statusMeta.className}>
+                          {statusMeta.label}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-ink-secondary">
+                        {item.category} ({item.condition},{" "}
+                        <span className="tabular-nums">
+                          {item.quantity_total} unit
+                        </span>
+                        )
+                      </p>
+                      <p className="text-xs tabular-nums text-ink-muted">
+                        Dicatat {formatWibTimestamp(item.created_at)}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
       </section>
 
       <HelpRackCard

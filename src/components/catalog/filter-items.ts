@@ -2,10 +2,31 @@ import type { StockUpdateEntry } from "@/lib/cart/cart-reducer";
 import type { CategoryFilter } from "@/components/layout/CartProvider";
 import type { Item } from "@/types/database";
 
+export type CatalogSortMode = "newest" | "stock_desc" | "name_asc";
+
 export interface CatalogFilterCriteria {
   searchQuery: string;
   selectedCategory: CategoryFilter;
   onlyAvailable: boolean;
+  sortBy?: CatalogSortMode;
+}
+
+function sortBucket(items: Item[], sortBy: CatalogSortMode): Item[] {
+  if (sortBy === "newest") {
+    return items;
+  }
+  const copy = [...items];
+  if (sortBy === "stock_desc") {
+    copy.sort((a, b) => {
+      if (b.quantity_available !== a.quantity_available) {
+        return b.quantity_available - a.quantity_available;
+      }
+      return a.name.localeCompare(b.name, "id");
+    });
+    return copy;
+  }
+  copy.sort((a, b) => a.name.localeCompare(b.name, "id"));
+  return copy;
 }
 
 export function filterCatalogItems(
@@ -13,6 +34,7 @@ export function filterCatalogItems(
   criteria: CatalogFilterCriteria,
 ): Item[] {
   const normalizedQuery = criteria.searchQuery.trim().toLowerCase();
+  const sortBy = criteria.sortBy ?? "newest";
 
   const availableMatches: Item[] = [];
   const borrowedMatches: Item[] = [];
@@ -51,7 +73,10 @@ export function filterCatalogItems(
     }
   }
 
-  return [...availableMatches, ...borrowedMatches];
+  return [
+    ...sortBucket(availableMatches, sortBy),
+    ...sortBucket(borrowedMatches, sortBy),
+  ];
 }
 
 export function countAvailableItems(items: Item[]): number {

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Plus_Jakarta_Sans } from "next/font/google";
 import { CartProvider } from "@/components/layout/CartProvider";
+import { MotionProvider } from "@/components/layout/MotionProvider";
 import { SwRegister } from "@/components/pwa/SwRegister";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
@@ -24,7 +25,7 @@ export const metadata: Metadata = {
     default: "pinjam.in",
     template: "%s | pinjam.in",
   },
-  description: "Peminjaman dan donasi barang mahasiswa UMS",
+  description: "Peminjaman dan donasi barang self-service kampus UMS",
   appleWebApp: {
     capable: true,
     title: "pinjam.in",
@@ -55,10 +56,12 @@ export default function RootLayout({
   return (
     <html lang="id" className={`${bricolage.variable} ${jakarta.variable}`}>
       <body className="min-h-dvh bg-bg-canvas font-sans text-ink-primary antialiased">
-        <CartProvider>
-          {children}
-          <Toaster position="top-center" />
-        </CartProvider>
+        <MotionProvider>
+          <CartProvider>
+            {children}
+            <Toaster position="top-center" />
+          </CartProvider>
+        </MotionProvider>
         <SwRegister />
       </body>
     </html>

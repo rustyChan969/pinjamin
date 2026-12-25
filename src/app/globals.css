@@ -2,8 +2,6 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:where(.dark, .dark *));
-
 :root {
   /* Netral & Permukaan */
   --bg-canvas: #f8fafc;
@@ -13,16 +11,17 @@
   --border: #e2e8f0;
   --border-strong: #cbd5e1;
 
-  /* Teks */
+  /* Teks (Terverifikasi WCAG AA >= 4.5:1 di semua permukaan) */
   --ink-primary: #0f172a;
   --ink-secondary: #475569;
-  --ink-muted: #64748b;
+  --ink-muted: #526074;
 
   /* Biru Utama (Selaras Identitas UMS) */
   --blue-primary: #1d4ed8;
   --blue-primary-hover: #1e40af;
   --blue-soft: #eff6ff;
   --blue-soft-border: #bfdbfe;
+  --blue-on-dark-muted: #dbeafe;
   --sky-accent: #0284c7;
 
   /* Warna Semantik (Status nyata) */
@@ -38,7 +37,7 @@
   --illust-sky: #38bdf8;
 
   /* Overlay & Elevation */
-  --backdrop-scrim: rgb(15 23 42 / 0.28);
+  --backdrop-scrim: rgb(15 23 42 / 0.34);
   --shadow-overlay: 0 18px 36px -10px rgb(15 23 42 / 0.18);
 
   /* Kurva Transisi */
@@ -84,6 +83,7 @@
   --color-blue-primary-hover: var(--blue-primary-hover);
   --color-blue-soft: var(--blue-soft);
   --color-blue-soft-border: var(--blue-soft-border);
+  --color-blue-on-dark-muted: var(--blue-on-dark-muted);
   --color-sky-accent: var(--sky-accent);
   --color-status-ok-bg: var(--status-ok-bg);
   --color-status-ok-text: var(--status-ok-text);
@@ -125,7 +125,7 @@
   --radius-lg: 0.75rem;
   --radius-xl: 0.75rem;
   --radius-2xl: 1rem;
-  --radius-3xl: 1.375rem;
+  --radius-3xl: 1.5rem;
   --radius-4xl: 1.75rem;
 }
 
@@ -172,6 +172,16 @@
   }
 }
 
+/* Scrollbar tersembunyi untuk horizontal category strip */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Overlay Filter Dropdown (zero catalog layout shift) */
 .filter-backdrop {
   opacity: 0;
@@ -198,10 +208,10 @@
   pointer-events: none;
   visibility: hidden;
   transition:
-    transform 380ms var(--ease-out-expo),
-    opacity 260ms var(--ease-out-expo),
-    clip-path 380ms var(--ease-out-expo),
-    visibility 380ms step-end;
+    transform 360ms var(--ease-out-expo),
+    opacity 240ms var(--ease-out-expo),
+    clip-path 360ms var(--ease-out-expo),
+    visibility 360ms step-end;
 }
 
 .filter-overlay-panel[data-open="true"] {
@@ -211,18 +221,10 @@
   pointer-events: auto;
   visibility: visible;
   transition:
-    transform 380ms var(--ease-out-expo),
-    opacity 260ms var(--ease-out-expo),
-    clip-path 380ms var(--ease-out-expo),
+    transform 360ms var(--ease-out-expo),
+    opacity 240ms var(--ease-out-expo),
+    clip-path 360ms var(--ease-out-expo),
     visibility 0s step-start;
-}
-
-.filter-trigger-icon {
-  transition: transform 280ms var(--ease-out-expo);
-}
-
-.filter-trigger-icon[data-open="true"] {
-  transform: rotate(90deg);
 }
 
 /* Animasi feedback interaktif one-shot */
@@ -231,7 +233,7 @@
     transform: translateY(0) scale(1);
   }
   40% {
-    transform: translateY(-2px) scale(1.03);
+    transform: translateY(-3px) scale(1.025);
   }
   75% {
     transform: translateY(0) scale(0.99);
@@ -265,7 +267,7 @@
     transform: scale(1);
   }
   45% {
-    transform: scale(1.025);
+    transform: scale(1.02);
   }
   100% {
     transform: scale(1);
@@ -299,22 +301,22 @@
   animation: pinjam-stepper-in 220ms var(--ease-out-expo) 1 both;
 }
 
-/* Animasi Ilustrasi Editorial SVG (one-shot) */
+/* Animasi Ilustrasi Editorial SVG (one-shot, perspektif engsel alami) */
 @keyframes pinjam-door-swing-open {
   from {
-    transform: scaleX(1);
+    transform: scaleX(1) skewY(0deg);
   }
   to {
-    transform: scaleX(0.2);
+    transform: scaleX(0.24) skewY(-10deg);
   }
 }
 
 @keyframes pinjam-door-close {
   from {
-    transform: scaleX(0.22);
+    transform: scaleX(0.24) skewY(-10deg);
   }
   to {
-    transform: scaleX(1);
+    transform: scaleX(1) skewY(0deg);
   }
 }
 
@@ -332,7 +334,7 @@
 @keyframes pinjam-item-glide-in {
   from {
     opacity: 0.35;
-    transform: translate(28px, -10px) scale(0.92);
+    transform: translate(26px, -8px) scale(0.92);
   }
   to {
     opacity: 1;
@@ -343,7 +345,7 @@
 @keyframes pinjam-badge-pop {
   from {
     opacity: 0;
-    transform: scale(0.25);
+    transform: scale(0.28);
   }
   to {
     opacity: 1;
@@ -353,7 +355,7 @@
 
 @keyframes pinjam-stroke-draw {
   from {
-    stroke-dashoffset: 36;
+    stroke-dashoffset: 38;
   }
   to {
     stroke-dashoffset: 0;
@@ -398,16 +400,27 @@
   }
 }
 
+@keyframes pinjam-soft-settle {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .illust-door-open {
   transform-box: fill-box;
   transform-origin: left center;
-  animation: pinjam-door-swing-open 500ms var(--ease-out-expo) 120ms 1 both;
+  animation: pinjam-door-swing-open 520ms var(--ease-out-expo) 120ms 1 both;
 }
 
 .illust-door-close {
   transform-box: fill-box;
   transform-origin: left center;
-  animation: pinjam-door-close 440ms var(--ease-out-expo) 420ms 1 both;
+  animation: pinjam-door-close 460ms var(--ease-out-expo) 420ms 1 both;
 }
 
 .illust-item-spring-out {
@@ -429,8 +442,8 @@
 }
 
 .illust-check-draw {
-  stroke-dasharray: 36;
-  stroke-dashoffset: 36;
+  stroke-dasharray: 38;
+  stroke-dashoffset: 38;
   animation: pinjam-stroke-draw 380ms var(--ease-out-expo) 720ms 1 both;
 }
 
@@ -452,10 +465,15 @@
   animation: pinjam-lens-sweep 900ms var(--ease-out-expo) 120ms 1 both;
 }
 
+.illust-soft-settle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pinjam-soft-settle 460ms var(--ease-out-expo) 80ms 1 both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .filter-backdrop,
-  .filter-overlay-panel,
-  .filter-trigger-icon {
+  .filter-overlay-panel {
     transition-duration: 0.01ms !important;
   }
 
@@ -471,14 +489,15 @@
   .illust-check-draw,
   .illust-box-settle,
   .illust-ray-burst,
-  .illust-lens-sweep {
+  .illust-lens-sweep,
+  .illust-soft-settle {
     animation: none !important;
     opacity: 1 !important;
     stroke-dashoffset: 0 !important;
   }
 
   .illust-door-open {
-    transform: scaleX(0.2);
+    transform: scaleX(0.24) skewY(-10deg);
   }
 
   .illust-door-close {
@@ -490,7 +509,8 @@
   .illust-badge-pop,
   .illust-box-settle,
   .illust-ray-burst,
-  .illust-lens-sweep {
+  .illust-lens-sweep,
+  .illust-soft-settle {
     transform: none;
   }
 }

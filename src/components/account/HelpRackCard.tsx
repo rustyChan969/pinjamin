@@ -1,4 +1,4 @@
-import { ExternalLink, Mail, MapPin } from "lucide-react";
+import { ExternalLinkIcon, MailIcon, PinLocationIcon } from "@/components/icons";
 import { hasPicContactConfigured } from "@/lib/config/env";
 import {
   CANCEL_WINDOW_MINUTES,
@@ -67,23 +67,17 @@ export function HelpRackCard({
   const picLinks = getSafePicLinks(picContactUrl, picEmail);
 
   return (
-    <section
-      aria-labelledby="help-rack-heading"
-      className="rounded-2xl border border-border bg-surface p-5 sm:p-6"
-    >
+    <section aria-labelledby="help-rack-heading" className="space-y-2.5">
       <h2
         id="help-rack-heading"
-        className="font-heading text-lg font-bold text-ink-primary"
+        className="px-1 font-heading text-base font-bold text-ink-primary"
       >
         Bantuan &amp; Lokasi Rak
       </h2>
 
-      <div className="mt-4 divide-y divide-border">
-        <div className="flex items-start gap-3 pb-4">
-          <MapPin
-            aria-hidden="true"
-            className="mt-0.5 size-4 shrink-0 text-primary"
-          />
+      <div className="divide-y divide-border rounded-2xl border border-border bg-surface px-4 sm:px-5">
+        <div className="flex items-start gap-3 py-4">
+          <PinLocationIcon className="mt-0.5 size-4 shrink-0 text-primary" />
           <div className="min-w-0 space-y-1">
             <p className="text-xs font-semibold text-ink-secondary">
               Lokasi rak self-service
@@ -94,13 +88,13 @@ export function HelpRackCard({
               </p>
             ) : (
               <p className="text-sm text-ink-muted">
-                Lokasi rak belum dikonfigurasi.
+                Lokasi rak belum ditetapkan oleh pengelola.
               </p>
             )}
           </div>
         </div>
 
-        <div className="space-y-2 py-4">
+        <div className="space-y-1.5 py-4">
           <p className="text-xs font-semibold text-ink-secondary">
             Ketentuan singkat peminjaman
           </p>
@@ -109,7 +103,7 @@ export function HelpRackCard({
             <span className="font-semibold tabular-nums text-ink-primary">
               {MAX_ACTIVE_UNITS} unit
             </span>{" "}
-            aktif per mahasiswa, durasi pinjam maksimal{" "}
+            aktif per akun, durasi pinjam maksimal{" "}
             <span className="font-semibold tabular-nums text-ink-primary">
               {MAX_BORROW_DAYS} hari
             </span>{" "}
@@ -121,7 +115,7 @@ export function HelpRackCard({
           </p>
         </div>
 
-        <div className="space-y-2.5 pt-4">
+        <div className="space-y-2.5 py-4">
           <p className="text-xs font-semibold text-ink-secondary">Kontak PIC</p>
           {picLinks.length > 0 ? (
             <div className="flex flex-wrap gap-2.5">
@@ -134,9 +128,9 @@ export function HelpRackCard({
                   className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-border-strong bg-surface px-4 text-sm font-semibold text-ink-primary transition-colors hover:bg-surface-subtle"
                 >
                   {link.external ? (
-                    <ExternalLink aria-hidden="true" className="size-4 shrink-0" />
+                    <ExternalLinkIcon className="size-4 shrink-0" />
                   ) : (
-                    <Mail aria-hidden="true" className="size-4 shrink-0" />
+                    <MailIcon className="size-4 shrink-0" />
                   )}
                   <span className="break-all">{link.label}</span>
                 </a>
@@ -144,7 +138,7 @@ export function HelpRackCard({
             </div>
           ) : (
             <p className="text-sm text-ink-muted">
-              Kontak PIC belum dikonfigurasi.
+              Kontak PIC belum tersedia saat ini.
             </p>
           )}
         </div>

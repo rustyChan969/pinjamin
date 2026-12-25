@@ -3,21 +3,21 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  AlertCircle,
-  AlertTriangle,
-  Camera,
-  CheckCircle2,
-  ExternalLink,
-  ImagePlus,
-  Loader2,
-  MapPin,
-  Plus,
-  RotateCcw,
-  Trash2,
-} from "lucide-react";
+import { m } from "motion/react";
 import { ItemMedia, StockTag } from "@/components/catalog/ItemCard";
 import { isSafeHttpImageUrl } from "@/components/catalog/filter-items";
+import {
+  AlertCircleIcon,
+  AlertTriangleIcon,
+  CameraIcon,
+  CheckCircleIcon,
+  ExternalLinkIcon,
+  ImageAddIcon,
+  PinLocationIcon,
+  PlusIcon,
+  SpinnerIcon,
+  TrashIcon,
+} from "@/components/icons";
 import { DonateSuccessIllustration } from "@/components/illustrations/EditorialIllustrations";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,6 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { StepProgress } from "@/components/ui/step-progress";
 import { Textarea } from "@/components/ui/textarea";
 import { hasPicContactConfigured, publicEnv } from "@/lib/config/env";
 import {
@@ -65,6 +66,7 @@ export interface DonateFormProps {
 const MAX_QUANTITY = 100;
 const MAX_LOCATION_LABEL_LENGTH = 80;
 const MAX_PHOTO_URL_LENGTH = 2048;
+const DONATE_STEPS = ["Isi Data", "Periksa", "Selesai"] as const;
 
 function getSafePicContact(): {
   href: string;
@@ -264,7 +266,7 @@ export function DonateForm({
 
     if (!isRackConfigured) {
       setSubmitError(
-        "Lokasi rak donasi belum dikonfigurasi (NEXT_PUBLIC_RACK_LOCATION). Donasi belum dapat dikirim.",
+        "Layanan donasi sementara belum aktif karena lokasi rak belum ditetapkan pengelola.",
       );
       return;
     }
@@ -440,10 +442,20 @@ export function DonateForm({
     setStep("form");
   }
 
+  const stepIndex = step === "form" ? 0 : step === "preview" ? 1 : 2;
+
   return (
-    <div key={step} className="space-y-5">
+    <div className="space-y-5">
       {step === "form" && (
-        <div className="mx-auto max-w-2xl space-y-5">
+        <m.div
+          key="form"
+          initial={{ opacity: 0, x: -10 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+          className="mx-auto max-w-2xl space-y-5"
+        >
+          <StepProgress steps={DONATE_STEPS} currentStep={stepIndex} />
+
           <header className="space-y-1.5">
             <h1
               ref={stepHeadingRef}
@@ -455,7 +467,7 @@ export function DonateForm({
             <p className="text-sm leading-relaxed text-ink-secondary">
               {isRackConfigured
                 ? `Unggah foto barang yang masih layak pakai, lalu taruh barang di ${trimmedRackLocation} agar langsung tampil di katalog.`
-                : "Unggah foto dan data barang layak pakai untuk berbagi dengan mahasiswa UMS lain."}
+                : "Unggah foto dan data barang layak pakai untuk berbagi dengan pengguna pinjam.in lain."}
             </p>
           </header>
 
@@ -464,14 +476,10 @@ export function DonateForm({
               role="alert"
               className="flex items-start gap-2.5 rounded-2xl border border-status-warn-text/30 bg-status-warn-bg p-4 text-sm text-status-warn-text"
             >
-              <AlertTriangle
-                aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0"
-              />
+              <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
               <p className="leading-relaxed">
-                Lokasi rak donasi belum dikonfigurasi
-                (NEXT_PUBLIC_RACK_LOCATION). Pengiriman donasi ditahan sampai
-                pengelola menetapkan lokasi rak resmi.
+                Layanan donasi sementara belum aktif karena lokasi rak resmi
+                belum ditetapkan pengelola. Hubungi PIC jika perlu bantuan.
               </p>
             </div>
           )}
@@ -481,10 +489,7 @@ export function DonateForm({
               role="alert"
               className="flex items-start gap-2.5 rounded-2xl border border-status-danger-text/30 bg-status-danger-bg p-4 text-sm text-status-danger-text"
             >
-              <AlertCircle
-                aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0"
-              />
+              <AlertCircleIcon className="mt-0.5 size-4 shrink-0" />
               <p className="leading-relaxed">{submitError}</p>
             </div>
           )}
@@ -534,16 +539,14 @@ export function DonateForm({
                     <ItemMedia
                       photoUrl={photoUrl}
                       alt={name.trim() || "Pratinjau foto barang donasi"}
+                      category={category}
                       sizes="(max-width: 639px) 100vw, 600px"
                       className="aspect-[4/3] w-full"
                     />
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="flex items-center gap-1.5 text-xs font-medium text-status-ok-text">
-                      <CheckCircle2
-                        aria-hidden="true"
-                        className="size-4 shrink-0"
-                      />
+                      <CheckCircleIcon active className="size-4 shrink-0" />
                       <span>
                         Foto siap digunakan
                         {photoSizeKb !== null && (
@@ -566,12 +569,9 @@ export function DonateForm({
                         )}
                       >
                         {isUploading ? (
-                          <Loader2
-                            aria-hidden="true"
-                            className="size-4 animate-spin"
-                          />
+                          <SpinnerIcon className="size-4 animate-spin" />
                         ) : (
-                          <ImagePlus aria-hidden="true" className="size-4" />
+                          <ImageAddIcon className="size-4" />
                         )}
                         {isUploading ? "Mengunggah..." : "Ganti foto"}
                       </label>
@@ -582,7 +582,7 @@ export function DonateForm({
                         onClick={handleRemovePhoto}
                         className="h-11 min-h-[44px] rounded-xl border-border-strong px-3.5 text-xs font-semibold text-status-danger-text hover:bg-status-danger-bg hover:text-status-danger-text"
                       >
-                        <Trash2 aria-hidden="true" className="size-4" />
+                        <TrashIcon className="size-4" />
                         Hapus foto
                       </Button>
                     </div>
@@ -606,12 +606,9 @@ export function DonateForm({
                 >
                   <span className="flex size-11 items-center justify-center rounded-xl bg-blue-soft text-primary">
                     {isUploading ? (
-                      <Loader2
-                        aria-hidden="true"
-                        className="size-5 animate-spin"
-                      />
+                      <SpinnerIcon className="size-5 animate-spin" />
                     ) : (
-                      <Camera aria-hidden="true" className="size-5" />
+                      <CameraIcon className="size-5" />
                     )}
                   </span>
                   <span className="text-sm font-semibold text-ink-primary">
@@ -622,7 +619,7 @@ export function DonateForm({
                   <span className="text-xs text-ink-secondary">
                     {isRackConfigured
                       ? "Ketuk di sini untuk membuka kamera atau galeri"
-                      : "Unggah foto dinonaktifkan sampai lokasi rak dikonfigurasi"}
+                      : "Unggah foto dinonaktifkan sementara sampai lokasi rak ditetapkan"}
                   </span>
                 </label>
               )}
@@ -633,10 +630,7 @@ export function DonateForm({
                   role="alert"
                   className="flex items-start gap-1.5 text-xs font-medium text-status-danger-text"
                 >
-                  <AlertCircle
-                    aria-hidden="true"
-                    className="mt-0.5 size-3.5 shrink-0"
-                  />
+                  <AlertCircleIcon className="mt-0.5 size-3.5 shrink-0" />
                   <span>{photoError ?? fieldErrors.photo}</span>
                 </p>
               )}
@@ -787,7 +781,7 @@ export function DonateForm({
                   ) : (
                     <p
                       id="donate-quantity-help"
-                      className="text-xs text-ink-secondary tabular-nums"
+                      className="text-xs tabular-nums text-ink-secondary"
                     >
                       1 sampai {MAX_QUANTITY} unit per donasi.
                     </p>
@@ -1011,8 +1005,8 @@ export function DonateForm({
                     className="text-xs text-ink-secondary"
                   >
                     {needsProfileName
-                      ? "Nama ini akan disimpan ke profil akun UMS kamu."
-                      : "Mengikuti nama yang tercatat di profil akun UMS kamu."}
+                      ? "Nama ini akan disimpan ke profil akunmu."
+                      : "Mengikuti nama yang tercatat di profil akunmu."}
                   </p>
                 )}
               </div>
@@ -1032,23 +1026,28 @@ export function DonateForm({
               >
                 {isUploading ? (
                   <>
-                    <Loader2
-                      aria-hidden="true"
-                      className="size-4 animate-spin"
-                    />
+                    <SpinnerIcon className="size-4 animate-spin" />
                     Mengunggah foto...
                   </>
                 ) : (
-                  "Tinjau Donasi"
+                  "Lanjut Periksa"
                 )}
               </Button>
             </div>
           </form>
-        </div>
+        </m.div>
       )}
 
       {step === "preview" && (
-        <div className="mx-auto max-w-3xl space-y-5">
+        <m.div
+          key="preview"
+          initial={{ opacity: 0, x: 12 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+          className="mx-auto max-w-3xl space-y-5"
+        >
+          <StepProgress steps={DONATE_STEPS} currentStep={stepIndex} />
+
           <header className="space-y-1.5">
             <h1
               ref={stepHeadingRef}
@@ -1058,7 +1057,7 @@ export function DonateForm({
               Periksa Data Donasi
             </h1>
             <p className="text-sm leading-relaxed text-ink-secondary">
-              Apakah data donasi di bawah ini sudah benar?
+              Pastikan tampilan kartu dan rincian donasi di bawah ini sudah benar.
             </p>
           </header>
 
@@ -1067,10 +1066,7 @@ export function DonateForm({
               role="alert"
               className="flex items-start gap-2.5 rounded-2xl border border-status-danger-text/30 bg-status-danger-bg p-4 text-sm text-status-danger-text"
             >
-              <AlertCircle
-                aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0"
-              />
+              <AlertCircleIcon className="mt-0.5 size-4 shrink-0" />
               <p className="leading-relaxed">{submitError}</p>
             </div>
           )}
@@ -1086,6 +1082,7 @@ export function DonateForm({
                   <ItemMedia
                     photoUrl={photoUrl}
                     alt={name.trim()}
+                    category={category}
                     sizes="(max-width: 767px) 260px, 320px"
                     className="aspect-[4/3] w-full rounded-xl border border-border/60"
                   />
@@ -1104,9 +1101,9 @@ export function DonateForm({
                 </div>
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none mt-3 flex min-h-[44px] w-full items-center justify-center gap-1 rounded-xl border border-blue-soft-border bg-blue-soft px-3 text-sm font-semibold text-primary"
+                  className="pointer-events-none mt-3 flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-border-strong bg-surface px-3 text-sm font-semibold text-ink-primary"
                 >
-                  <Plus className="size-4" strokeWidth={2.2} />
+                  <PlusIcon className="size-4" strokeWidth={2.1} />
                   <span>Pinjam</span>
                 </div>
               </div>
@@ -1167,7 +1164,7 @@ export function DonateForm({
                     </span>
                     <span className="block text-xs tabular-nums text-ink-secondary">
                       {formattedNim
-                        ? `${formattedNim} · ${studentEmail}`
+                        ? `${formattedNim} (${studentEmail})`
                         : studentEmail}
                     </span>
                   </dd>
@@ -1197,7 +1194,7 @@ export function DonateForm({
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                  <SpinnerIcon className="size-4 animate-spin" />
                   Menyimpan...
                 </>
               ) : (
@@ -1205,37 +1202,44 @@ export function DonateForm({
               )}
             </Button>
           </div>
-        </div>
+        </m.div>
       )}
 
       {step === "success" && createdItem && (
-        <section className="mx-auto max-w-xl rounded-2xl border border-border bg-surface p-6 text-center sm:p-8">
-          <div className="mx-auto flex flex-col items-center gap-3">
-            <DonateSuccessIllustration key={`${createdItem.id}-${illustKey}`} />
-            <Button
+        <m.section
+          key="success"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+          className="mx-auto max-w-xl space-y-5 rounded-2xl border border-border bg-surface p-6 text-center sm:p-8"
+        >
+          <StepProgress steps={DONATE_STEPS} currentStep={2} />
+
+          <div className="flex justify-center pt-1">
+            <button
               type="button"
-              variant="ghost"
               onClick={() => setIllustKey((prev) => prev + 1)}
-              className="h-11 min-h-[44px] rounded-xl px-3 text-xs font-semibold text-ink-secondary hover:text-ink-primary"
+              aria-label="Putar ulang animasi ilustrasi donasi"
+              className="rounded-2xl transition-transform active:scale-[0.98]"
             >
-              <RotateCcw aria-hidden="true" className="size-3.5" />
-              Putar ulang
-            </Button>
+              <DonateSuccessIllustration key={`${createdItem.id}-${illustKey}`} />
+            </button>
           </div>
 
-          <h1
-            ref={stepHeadingRef}
-            tabIndex={-1}
-            className="mt-2 rounded-md font-heading text-2xl font-bold text-ink-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >
-            Terima kasih, donasi kamu sudah tayang di katalog
-          </h1>
-          <p className="mt-2 text-sm leading-relaxed text-ink-secondary">
-            Barang sudah tercatat tersedia dan bisa langsung dipinjam oleh
-            mahasiswa UMS lain.
-          </p>
+          <div className="space-y-1.5">
+            <h1
+              ref={stepHeadingRef}
+              tabIndex={-1}
+              className="rounded-md font-heading text-2xl font-bold text-ink-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              Terima kasih, donasi kamu sudah tayang
+            </h1>
+            <p className="text-sm leading-relaxed text-ink-secondary">
+              Barang sudah tercatat tersedia di katalog dan siap dipinjam.
+            </p>
+          </div>
 
-          <dl className="mt-5 divide-y divide-border rounded-xl border border-border bg-bg-canvas px-4 text-left text-sm">
+          <dl className="divide-y divide-border rounded-xl border border-border bg-bg-canvas px-4 text-left text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2 py-3">
               <dt className="text-ink-secondary">Barang</dt>
               <dd className="font-semibold text-ink-primary">
@@ -1243,12 +1247,12 @@ export function DonateForm({
               </dd>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 py-3">
-              <dt className="text-ink-secondary">Jumlah & kondisi</dt>
+              <dt className="text-ink-secondary">Jumlah &amp; kondisi</dt>
               <dd className="font-medium text-ink-primary">
                 <span className="tabular-nums">
                   {createdItem.quantity_total} unit
                 </span>{" "}
-                · {createdItem.condition}
+                ({createdItem.condition})
               </dd>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 py-3">
@@ -1259,8 +1263,8 @@ export function DonateForm({
             </div>
           </dl>
 
-          <div className="mt-4 flex items-start gap-2.5 rounded-xl bg-blue-soft p-3.5 text-left text-xs leading-relaxed text-primary">
-            <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <div className="flex items-start gap-2.5 rounded-xl bg-blue-soft p-3.5 text-left text-xs leading-relaxed text-primary">
+            <PinLocationIcon className="mt-0.5 size-4 shrink-0" />
             <p>
               Letakkan barang fisik di{" "}
               <strong className="font-semibold">
@@ -1270,7 +1274,7 @@ export function DonateForm({
             </p>
           </div>
 
-          <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:justify-center">
+          <div className="flex flex-col gap-2.5 pt-1 sm:flex-row sm:flex-wrap sm:justify-center">
             {picContact && (
               <a
                 href={picContact.href}
@@ -1280,7 +1284,7 @@ export function DonateForm({
               >
                 {picContact.label}
                 {picContact.external && (
-                  <ExternalLink aria-hidden="true" className="size-4" />
+                  <ExternalLinkIcon className="size-4" />
                 )}
               </a>
             )}
@@ -1299,7 +1303,7 @@ export function DonateForm({
               Kembali ke Katalog
             </Link>
           </div>
-        </section>
+        </m.section>
       )}
     </div>
   );

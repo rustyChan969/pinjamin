@@ -3,23 +3,25 @@
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  AlertCircle,
-  AlertTriangle,
-  CalendarClock,
-  ExternalLink,
-  Loader2,
-  MapPin,
-  Minus,
-  Plus,
-  RotateCcw,
-  Trash2,
-  X,
-} from "lucide-react";
+import { m } from "motion/react";
+import { toast } from "sonner";
 import { ItemMedia } from "@/components/catalog/ItemCard";
+import {
+  AlertCircleIcon,
+  AlertTriangleIcon,
+  CalendarClockIcon,
+  CloseIcon,
+  ExternalLinkIcon,
+  MinusIcon,
+  PinLocationIcon,
+  PlusIcon,
+  SpinnerIcon,
+  TrashIcon,
+} from "@/components/icons";
 import { BorrowSuccessIllustration } from "@/components/illustrations/EditorialIllustrations";
 import { useCart } from "@/components/layout/CartProvider";
 import { Button } from "@/components/ui/button";
+import { CopyCodeCard } from "@/components/ui/copy-code-card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -31,7 +33,9 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { StepProgress } from "@/components/ui/step-progress";
 import { Textarea } from "@/components/ui/textarea";
+import type { CartEntry } from "@/lib/cart/cart-reducer";
 import { hasPicContactConfigured, publicEnv } from "@/lib/config/env";
 import {
   CANCEL_WINDOW_MINUTES,
@@ -74,7 +78,8 @@ export interface BorrowCheckoutSheetProps {
   rackLocation: string | null;
 }
 
-const UNCONFIGURED_RACK_LABEL = "Lokasi rak belum dikonfigurasi";
+const UNCONFIGURED_RACK_LABEL = "Lokasi rak belum ditetapkan";
+const CHECKOUT_STEPS = ["Isi Data", "Periksa", "Selesai"] as const;
 
 const idFullDateFormatter = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
@@ -95,7 +100,6 @@ function formatWibDate(wibDate: string, short = false): string {
     return wibDate;
   }
   const [year, month, day] = wibDate.split("-").map(Number);
-  // UTC midnight corresponds to 07:00 WIB on the same calendar date.
   const date = new Date(Date.UTC(year, month - 1, day, 0, 0, 0));
   return (short ? idShortDateFormatter : idFullDateFormatter).format(date);
 }
@@ -176,7 +180,6 @@ export function BorrowCheckoutSheet({
   const [successData, setSuccessData] = useState<BorrowSuccessData | null>(null);
   const [replayKey, setReplayKey] = useState(0);
 
-  // Recompute WIB bounds from current time whenever sheet is open so midnight rollover stays accurate.
   const todayWib = open ? getWibDateString() : initialTodayWib;
   const maxDueDateWib = open
     ? getMaxDueDateWib()
@@ -227,17 +230,33 @@ export function BorrowCheckoutSheet({
     onOpenChange(nextOpen);
   };
 
-  const handleDecrementEntry = (itemId: string, quantity: number) => {
-    const willEmpty = distinctCount === 1 && quantity <= 1;
-    decrementItem(itemId);
+  const handleDecrementEntry = (entry: CartEntry) => {
+    const willEmpty = distinctCount === 1 && entry.quantity <= 1;
+    decrementItem(entry.itemId);
     if (willEmpty && step === "form") {
       onOpenChange(false);
     }
   };
 
-  const handleRemoveEntry = (itemId: string) => {
+  const handleRemoveEntry = (entry: CartEntry) => {
     const willEmpty = distinctCount === 1;
-    removeItem(itemId);
+    removeItem(entry.itemId);
+    toast(`"${entry.name}" dihapus dari daftar pinjam`, {
+      action: {
+        label: "Urungkan",
+        onClick: () => {
+          for (let count = 0; count < entry.quantity; count += 1) {
+            addItem({
+              itemId: entry.itemId,
+              name: entry.name,
+              category: entry.category,
+              photoUrl: entry.photoUrl,
+              quantityAvailable: entry.quantityAvailable,
+            });
+          }
+        },
+      },
+    });
     if (willEmpty && step === "form") {
       onOpenChange(false);
     }
@@ -373,7 +392,7 @@ export function BorrowCheckoutSheet({
         typeof data.loanCode === "string" ? data.loanCode.trim() : "";
       if (loanId.length === 0 || loanCode.length === 0) {
         setSubmitError(
-          "Respons server tidak lengkap sehingga kode pinjaman belum dapat ditampilkan. Periksa halaman Pengembalian (/kembalikan) sebelum mencoba meminjam ulang agar tidak tercatat ganda.",
+          "Respons server tidak lengkap sehingga kode pinjaman belum dapat ditampilkan. Periksa halaman Kembalikan sebelum mencoba meminjam ulang agar tidak tercatat ganda.",
         );
         setSubmitErrorCode(null);
         return;
@@ -409,18 +428,20 @@ export function BorrowCheckoutSheet({
     }
   };
 
+  const currentStepIndex = step === "form" ? 0 : step === "preview" ? 1 : 2;
+
   const titleText =
     step === "form"
       ? "Form Peminjaman"
       : step === "preview"
         ? "Periksa Data Peminjaman"
-        : "Peminjaman Berhasil";
+        : "Silakan Ambil Barang";
 
   const descriptionText =
     step === "form"
       ? `${totalUnits}/${MAX_ACTIVE_UNITS} unit dipilih (${distinctCount} jenis barang)`
       : step === "preview"
-        ? "Apakah data peminjaman di bawah ini sudah benar?"
+        ? "Pastikan barang dan batas waktu kembali sudah benar."
         : hasRealRack
           ? "Barang siap diambil sesuai lokasi rak di bawah ini."
           : "Peminjamanmu sudah tercatat di sistem.";
@@ -430,39 +451,44 @@ export function BorrowCheckoutSheet({
       <SheetContent
         side="bottom"
         showCloseButton={false}
+        disableSwipe={isSubmitting}
         className="mx-auto max-h-[90dvh] w-full max-w-xl gap-0 overflow-hidden rounded-t-3xl border-t border-border bg-surface p-0 shadow-overlay"
       >
-        <div
-          aria-hidden="true"
-          className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-border-strong"
-        />
-
-        <SheetHeader className="flex-row items-start justify-between gap-3 border-b border-border px-5 pb-3 pt-3 text-left">
-          <div className="min-w-0 flex-1">
-            <SheetTitle className="font-heading text-xl font-bold leading-tight text-ink-primary">
-              {titleText}
-            </SheetTitle>
-            <SheetDescription className="mt-0.5 text-xs text-ink-secondary tabular-nums">
-              {descriptionText}
-            </SheetDescription>
+        <SheetHeader className="space-y-3 border-b border-border px-5 pb-3 pt-2 text-left">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <SheetTitle className="font-heading text-xl font-bold leading-tight text-ink-primary">
+                {titleText}
+              </SheetTitle>
+              <SheetDescription className="mt-0.5 text-xs tabular-nums text-ink-secondary">
+                {descriptionText}
+              </SheetDescription>
+            </div>
+            <SheetClose
+              render={
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  aria-label="Tutup form peminjaman"
+                  className="-mr-2 -mt-1 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink-primary disabled:opacity-50"
+                />
+              }
+            >
+              <CloseIcon className="size-5" />
+            </SheetClose>
           </div>
-          <SheetClose
-            render={
-              <button
-                type="button"
-                disabled={isSubmitting}
-                aria-label="Tutup form peminjaman"
-                className="-mr-2 -mt-1 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink-primary disabled:opacity-50"
-              />
-            }
-          >
-            <X aria-hidden="true" className="size-5" />
-          </SheetClose>
+          <StepProgress
+            steps={CHECKOUT_STEPS}
+            currentStep={currentStepIndex}
+          />
         </SheetHeader>
 
         {step === "form" && (
-          <form
+          <m.form
             key="form"
+            initial={{ opacity: 0, x: -10 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
             onSubmit={handlePreviewSubmit}
             noValidate
             className="flex min-h-0 flex-1 flex-col"
@@ -474,10 +500,7 @@ export function BorrowCheckoutSheet({
                   className="flex flex-col gap-2 rounded-2xl border border-status-danger-text/30 bg-status-danger-bg p-3.5 text-xs text-status-danger-text"
                 >
                   <div className="flex items-start gap-2">
-                    <AlertTriangle
-                      aria-hidden="true"
-                      className="mt-0.5 size-4 shrink-0"
-                    />
+                    <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
                     <span className="font-semibold leading-relaxed">
                       Peminjaman baru diblokir karena masih ada barang yang
                       melewati batas waktu.
@@ -498,10 +521,7 @@ export function BorrowCheckoutSheet({
                   role="alert"
                   className="flex items-start gap-2 rounded-xl border border-status-danger-text/25 bg-status-danger-bg px-3.5 py-2.5 text-xs font-medium text-status-danger-text"
                 >
-                  <AlertCircle
-                    aria-hidden="true"
-                    className="mt-0.5 size-4 shrink-0"
-                  />
+                  <AlertCircleIcon className="mt-0.5 size-4 shrink-0" />
                   <span>{submitError}</span>
                 </div>
               )}
@@ -511,10 +531,7 @@ export function BorrowCheckoutSheet({
                   role="alert"
                   className="flex items-start gap-2 rounded-xl border border-status-danger-text/25 bg-status-danger-bg px-3.5 py-2.5 text-xs font-medium text-status-danger-text"
                 >
-                  <AlertCircle
-                    aria-hidden="true"
-                    className="mt-0.5 size-4 shrink-0"
-                  />
+                  <AlertCircleIcon className="mt-0.5 size-4 shrink-0" />
                   <span>{lastError.message}</span>
                 </div>
               )}
@@ -539,29 +556,28 @@ export function BorrowCheckoutSheet({
                         <ItemMedia
                           photoUrl={entry.photoUrl}
                           alt={entry.name}
+                          category={entry.category}
                           sizes="56px"
-                          iconClassName="size-5"
+                          compactFallback
                           className="size-14 shrink-0 rounded-xl border border-border/60"
                         />
                         <div className="min-w-0 flex-1">
                           <p className="line-clamp-2 font-heading text-sm font-bold text-ink-primary">
                             {entry.name}
                           </p>
-                          <p className="truncate text-xs text-ink-secondary tabular-nums">
-                            {entry.category} · sisa {entry.quantityAvailable}
+                          <p className="truncate text-xs tabular-nums text-ink-secondary">
+                            {entry.category} (sisa {entry.quantityAvailable})
                           </p>
                         </div>
                       </div>
                       <div className="flex shrink-0 items-center justify-end gap-1.5 sm:justify-start">
                         <button
                           type="button"
-                          onClick={() =>
-                            handleDecrementEntry(entry.itemId, entry.quantity)
-                          }
+                          onClick={() => handleDecrementEntry(entry)}
                           aria-label={`Kurangi jumlah ${entry.name}`}
                           className="inline-flex size-11 items-center justify-center rounded-xl border border-border text-ink-primary transition-colors hover:bg-surface-subtle"
                         >
-                          <Minus aria-hidden="true" className="size-4" />
+                          <MinusIcon className="size-4" />
                         </button>
                         <span className="min-w-6 text-center text-sm font-bold tabular-nums text-ink-primary">
                           {entry.quantity}
@@ -580,15 +596,15 @@ export function BorrowCheckoutSheet({
                           aria-label={`Tambah jumlah ${entry.name}`}
                           className="inline-flex size-11 items-center justify-center rounded-xl border border-border text-ink-primary transition-colors hover:bg-surface-subtle"
                         >
-                          <Plus aria-hidden="true" className="size-4" />
+                          <PlusIcon className="size-4" />
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleRemoveEntry(entry.itemId)}
+                          onClick={() => handleRemoveEntry(entry)}
                           aria-label={`Hapus ${entry.name} dari daftar pinjam`}
                           className="inline-flex size-11 items-center justify-center rounded-xl text-ink-secondary transition-colors hover:bg-status-danger-bg hover:text-status-danger-text"
                         >
-                          <Trash2 aria-hidden="true" className="size-4" />
+                          <TrashIcon className="size-4" />
                         </button>
                       </div>
                     </li>
@@ -767,7 +783,7 @@ export function BorrowCheckoutSheet({
                             "flex min-h-[44px] flex-col items-center justify-center rounded-xl border px-2 py-1 text-center transition-colors",
                             active
                               ? "border-primary bg-blue-soft text-primary"
-                              : "border-border bg-surface text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary",
+                              : "border-transparent bg-surface-subtle text-ink-secondary hover:bg-border/50 hover:text-ink-primary",
                           )}
                         >
                           <span className="text-xs font-bold leading-tight">
@@ -791,7 +807,7 @@ export function BorrowCheckoutSheet({
                   ) : (
                     <p
                       id="borrow-due-date-hint"
-                      className="text-xs text-ink-muted tabular-nums"
+                      className="text-xs tabular-nums text-ink-muted"
                     >
                       Batas maksimal {MAX_BORROW_DAYS} hari (sampai{" "}
                       {formatWibDate(maxDueDateWib)}).
@@ -851,28 +867,28 @@ export function BorrowCheckoutSheet({
                 disabled={hasOverdue || cartEntries.length === 0}
                 className="min-h-[48px] w-full rounded-xl text-sm font-semibold hover:bg-blue-primary-hover"
               >
-                Pratinjau Peminjaman
+                Lanjut Periksa
               </Button>
             </SheetFooter>
-          </form>
+          </m.form>
         )}
 
         {step === "preview" && (
-          <>
-            <div
-              key="preview"
-              className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4"
-            >
+          <m.div
+            key="preview"
+            initial={{ opacity: 0, x: 12 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="flex min-h-0 flex-1 flex-col"
+          >
+            <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
               {submitError && (
                 <div
                   role="alert"
                   className="flex flex-col gap-2 rounded-2xl border border-status-danger-text/30 bg-status-danger-bg p-3.5 text-xs text-status-danger-text"
                 >
                   <div className="flex items-start gap-2">
-                    <AlertCircle
-                      aria-hidden="true"
-                      className="mt-0.5 size-4 shrink-0"
-                    />
+                    <AlertCircleIcon className="mt-0.5 size-4 shrink-0" />
                     <span className="font-medium leading-relaxed">
                       {submitError}
                     </span>
@@ -983,10 +999,7 @@ export function BorrowCheckoutSheet({
 
               <div className="space-y-1.5 rounded-2xl border border-blue-soft-border bg-blue-soft px-4 py-3 text-xs leading-relaxed text-ink-secondary">
                 <p className="flex items-start gap-2 font-medium text-ink-primary">
-                  <CalendarClock
-                    aria-hidden="true"
-                    className="mt-0.5 size-4 shrink-0 text-primary"
-                  />
+                  <CalendarClockIcon className="mt-0.5 size-4 shrink-0 text-primary" />
                   <span>
                     Pengingat email dikirim pada H-1 (pinjaman 2 hari atau
                     lebih), Hari-H, dan susulan harian jika terlambat.
@@ -1021,74 +1034,51 @@ export function BorrowCheckoutSheet({
                 className="min-h-[48px] w-full gap-2 rounded-xl text-sm font-semibold hover:bg-blue-primary-hover"
               >
                 {isSubmitting && (
-                  <Loader2
-                    aria-hidden="true"
-                    className="size-4 animate-spin"
-                  />
+                  <SpinnerIcon className="size-4 animate-spin" />
                 )}
                 <span>
                   {isSubmitting ? "Memproses..." : "Konfirmasi Pinjam"}
                 </span>
               </Button>
             </SheetFooter>
-          </>
+          </m.div>
         )}
 
         {step === "success" && successData && (
-          <>
-            <div
-              key="success"
-              className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-5"
-            >
-              <div className="flex flex-col items-center gap-2">
-                <BorrowSuccessIllustration key={replayKey} />
+          <m.div
+            key="success"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            className="flex min-h-0 flex-1 flex-col"
+          >
+            <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-5">
+              <div className="flex justify-center">
                 <button
                   type="button"
                   onClick={() => setReplayKey((current) => current + 1)}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink-primary"
+                  aria-label="Putar ulang animasi ilustrasi peminjaman"
+                  className="rounded-2xl transition-transform active:scale-[0.98]"
                 >
-                  <RotateCcw aria-hidden="true" className="size-3.5" />
-                  <span>Putar ulang</span>
+                  <BorrowSuccessIllustration key={replayKey} />
                 </button>
               </div>
 
-              <div className="rounded-2xl border border-blue-soft-border bg-blue-soft px-4 py-3 text-center">
-                <p className="text-xs font-medium text-ink-secondary">
-                  Kode transaksi peminjaman
-                </p>
-                <p className="mt-1 font-heading text-2xl font-extrabold tracking-tight tabular-nums text-primary">
-                  {successData.loanCode}
-                </p>
-              </div>
+              <CopyCodeCard
+                code={successData.loanCode}
+                label="Kode transaksi peminjaman"
+              />
 
-              {successData.emailSkipped ? (
+              {successData.emailSkipped || successData.emailWarning ? (
                 <div
                   role="status"
                   className="flex items-start gap-2 rounded-2xl border border-status-warn-text/30 bg-status-warn-bg px-3.5 py-3 text-xs leading-relaxed text-status-warn-text"
                 >
-                  <AlertTriangle
-                    aria-hidden="true"
-                    className="mt-0.5 size-4 shrink-0"
-                  />
-                  <span>
-                    Email konfirmasi tidak dikirim pada mode pengembangan
-                    (layanan email belum diaktifkan). Simpan kode transaksi di
-                    atas sebagai bukti.
-                  </span>
-                </div>
-              ) : successData.emailWarning ? (
-                <div
-                  role="status"
-                  className="flex items-start gap-2 rounded-2xl border border-status-warn-text/30 bg-status-warn-bg px-3.5 py-3 text-xs leading-relaxed text-status-warn-text"
-                >
-                  <AlertTriangle
-                    aria-hidden="true"
-                    className="mt-0.5 size-4 shrink-0"
-                  />
+                  <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
                   <span>
                     Peminjamanmu sudah tercatat, tetapi email konfirmasi belum
-                    berhasil dikirim saat ini. Simpan kode transaksi di atas
-                    sebagai bukti.
+                    terkirim saat ini. Simpan kode transaksi di atas sebagai
+                    bukti.
                   </span>
                 </div>
               ) : (
@@ -1113,10 +1103,7 @@ export function BorrowCheckoutSheet({
                 <div className="flex items-start justify-between gap-4 py-2.5">
                   <dt className="shrink-0 text-ink-secondary">Lokasi rak</dt>
                   <dd className="flex items-center justify-end gap-1.5 text-right font-medium text-ink-primary">
-                    <MapPin
-                      aria-hidden="true"
-                      className="size-3.5 shrink-0 text-primary"
-                    />
+                    <PinLocationIcon className="size-3.5 shrink-0 text-primary" />
                     <span>{resolvedRackLocation}</span>
                   </dd>
                 </div>
@@ -1148,7 +1135,7 @@ export function BorrowCheckoutSheet({
                 >
                   <span>{picContact.label}</span>
                   {picContact.external && (
-                    <ExternalLink aria-hidden="true" className="size-4" />
+                    <ExternalLinkIcon className="size-4" />
                   )}
                 </a>
               )}
@@ -1163,7 +1150,7 @@ export function BorrowCheckoutSheet({
                 Kembali ke Katalog
               </Button>
             </SheetFooter>
-          </>
+          </m.div>
         )}
       </SheetContent>
     </Sheet>

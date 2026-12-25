@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { AlertCircle } from "lucide-react";
+import { AlertCircleIcon } from "@/components/icons";
 import { LoginCard } from "@/components/auth/LoginCard";
 import { AppShell } from "@/components/layout/AppShell";
 import {
@@ -85,18 +85,14 @@ export default async function ReturnsPage() {
       <AppShell>
         <section className="mx-auto max-w-xl rounded-2xl border border-status-danger-text/30 bg-status-danger-bg p-5 text-status-danger-text sm:p-6">
           <div className="flex items-start gap-3">
-            <AlertCircle
-              aria-hidden="true"
-              className="mt-0.5 size-5 shrink-0"
-            />
+            <AlertCircleIcon className="mt-0.5 size-5 shrink-0" />
             <div className="space-y-3">
               <h1 className="font-heading text-xl font-bold text-ink-primary">
-                Koneksi basis data belum tersedia
+                Layanan pengembalian sementara belum tersedia
               </h1>
               <p className="text-sm leading-relaxed text-ink-secondary">
-                Lengkapi konfigurasi NEXT_PUBLIC_SUPABASE_URL dan
-                NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY untuk memuat daftar
-                pinjaman aktif.
+                Sistem sedang belum terhubung ke layanan data. Silakan muat
+                ulang halaman beberapa saat lagi atau hubungi pengelola.
               </p>
               <a
                 href="/kembalikan"
@@ -127,10 +123,7 @@ export default async function ReturnsPage() {
       <AppShell>
         <section className="mx-auto max-w-xl rounded-2xl border border-status-danger-text/30 bg-status-danger-bg p-5 sm:p-6">
           <div className="flex items-start gap-3">
-            <AlertCircle
-              aria-hidden="true"
-              className="mt-0.5 size-5 shrink-0 text-status-danger-text"
-            />
+            <AlertCircleIcon className="mt-0.5 size-5 shrink-0 text-status-danger-text" />
             <div className="space-y-3">
               <h1 className="font-heading text-xl font-bold text-ink-primary">
                 Gagal memuat halaman pengembalian

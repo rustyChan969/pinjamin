@@ -27,7 +27,7 @@ export function AppShell({
       <main
         id="main-content"
         className={cn(
-          "mx-auto w-full max-w-5xl flex-1 px-4 pb-[calc(88px+env(safe-area-inset-bottom))] pt-5 sm:px-6 lg:pb-12",
+          "mx-auto w-full max-w-5xl flex-1 px-4 pb-[calc(88px+env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:pt-5 lg:pb-12",
           className,
         )}
       >

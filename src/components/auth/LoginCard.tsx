@@ -2,13 +2,15 @@
 
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { m } from "motion/react";
 import {
-  AlertCircle,
-  CheckCircle2,
-  Loader2,
-  Mail,
-  RefreshCw,
-} from "lucide-react";
+  AlertCircleIcon,
+  CheckCircleIcon,
+  MailIcon,
+  RefreshIcon,
+  SpinnerIcon,
+} from "@/components/icons";
+import { AuthBrandMark } from "@/components/illustrations/EditorialIllustrations";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -83,7 +85,7 @@ export function LoginCard({
   nextPath = "/",
   initialError = null,
   heading = "Masuk ke pinjam.in",
-  description = "Gunakan akun Google atau kode OTP 6 digit ke email aktif kamu.",
+  description = "Gunakan akun Google atau kode OTP 6 digit ke email aktif kamu (Gmail atau email kampus UMS).",
   compact = false,
 }: LoginCardProps) {
   const router = useRouter();
@@ -127,7 +129,7 @@ export function LoginCard({
 
     if (!hasSupabaseConfig) {
       setErrorMessage(
-        "Layanan masuk belum tersedia karena konfigurasi Supabase belum lengkap.",
+        "Layanan masuk sementara belum aktif. Hubungi pengelola untuk bantuan.",
       );
       return;
     }
@@ -162,7 +164,7 @@ export function LoginCard({
 
     if (!hasSupabaseConfig) {
       setErrorMessage(
-        "Layanan kode OTP belum tersedia karena konfigurasi Supabase belum lengkap.",
+        "Layanan kode OTP sementara belum aktif. Hubungi pengelola untuk bantuan.",
       );
       return;
     }
@@ -230,7 +232,7 @@ export function LoginCard({
 
     if (!hasSupabaseConfig) {
       setErrorMessage(
-        "Layanan verifikasi OTP belum tersedia karena konfigurasi Supabase belum lengkap.",
+        "Layanan verifikasi OTP sementara belum aktif. Hubungi pengelola untuk bantuan.",
       );
       return;
     }
@@ -290,38 +292,41 @@ export function LoginCard({
     <section
       aria-labelledby={headingId}
       className={cn(
-        "mx-auto w-full max-w-md rounded-2xl border border-border bg-surface",
+        "mx-auto w-full max-w-md rounded-3xl border border-border bg-surface",
         compact ? "p-5" : "p-6 sm:p-7",
       )}
     >
-      <div className={cn(compact ? "space-y-1.5" : "space-y-2")}>
-        <h1
-          id={headingId}
-          className={cn(
-            "font-heading font-bold tracking-tight text-ink-primary",
-            compact ? "text-xl" : "text-2xl",
-          )}
-        >
-          {heading}
-        </h1>
-        <p className="text-sm leading-relaxed text-ink-secondary">
-          {description}
-        </p>
+      <div className={cn(compact ? "space-y-2" : "space-y-3")}>
+        <AuthBrandMark />
+        <div className="space-y-1">
+          <h1
+            id={headingId}
+            className={cn(
+              "font-heading font-bold tracking-tight text-ink-primary",
+              compact ? "text-xl" : "text-2xl",
+            )}
+          >
+            {heading}
+          </h1>
+          <p className="text-sm leading-relaxed text-ink-secondary">
+            {description}
+          </p>
+        </div>
       </div>
 
       {!hasSupabaseConfig && (
         <Alert className="mt-4 border-status-danger-text/30 bg-status-danger-bg text-status-danger-text">
-          <AlertCircle aria-hidden="true" />
+          <AlertCircleIcon className="size-4" />
           <AlertDescription className="text-ink-secondary">
-            Konfigurasi Supabase belum lengkap. Hubungi pengelola untuk
-            mengaktifkan layanan masuk.
+            Layanan masuk sementara belum tersedia. Hubungi pengelola untuk
+            bantuan lebih lanjut.
           </AlertDescription>
         </Alert>
       )}
 
       {errorMessage && (
         <Alert className="mt-4 border-status-danger-text/30 bg-status-danger-bg text-status-danger-text">
-          <AlertCircle aria-hidden="true" />
+          <AlertCircleIcon className="size-4" />
           <AlertDescription className="text-status-danger-text">
             {errorMessage}
           </AlertDescription>
@@ -334,10 +339,7 @@ export function LoginCard({
           aria-live="polite"
           className="mt-4 flex items-start gap-2.5 rounded-xl border border-blue-soft-border bg-blue-soft px-3.5 py-2.5 text-sm text-ink-primary"
         >
-          <CheckCircle2
-            aria-hidden="true"
-            className="mt-0.5 size-4 shrink-0 text-primary"
-          />
+          <CheckCircleIcon active className="mt-0.5 size-4 shrink-0 text-primary" />
           <p className="leading-relaxed">{infoMessage}</p>
         </div>
       )}
@@ -347,10 +349,10 @@ export function LoginCard({
           type="button"
           onClick={handleGoogleSignIn}
           disabled={isBusy || !hasSupabaseConfig}
-          className="min-h-[44px] w-full gap-2.5 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-blue-primary-hover"
+          className="min-h-[48px] w-full gap-2.5 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-blue-primary-hover"
         >
           {pendingAction === "google" ? (
-            <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+            <SpinnerIcon className="size-4 animate-spin" />
           ) : (
             <GoogleMark />
           )}
@@ -365,13 +367,21 @@ export function LoginCard({
       <div className="my-5 flex items-center gap-3">
         <Separator className="flex-1" />
         <span className="shrink-0 text-xs font-medium text-ink-muted">
-          atau masuk dengan kode OTP email
+          atau pakai kode OTP email
         </span>
         <Separator className="flex-1" />
       </div>
 
       {step === "email" ? (
-        <form onSubmit={handleSendSubmit} noValidate className="space-y-4">
+        <m.form
+          key="otp-email"
+          initial={{ opacity: 0, x: -8 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+          onSubmit={handleSendSubmit}
+          noValidate
+          className="space-y-4"
+        >
           <div className="space-y-2">
             <Label
               htmlFor={emailInputId}
@@ -398,7 +408,8 @@ export function LoginCard({
               className="min-h-[44px] rounded-xl border-border-strong bg-surface px-3.5 text-base text-ink-primary placeholder:text-ink-muted md:text-sm"
             />
             <p id={emailHintId} className="text-xs leading-relaxed text-ink-muted">
-              Kode OTP 6 digit dan pengingat pengembalian akan dikirim ke email ini.
+              Kode OTP 6 digit dan pengingat pengembalian akan dikirim ke email
+              ini.
             </p>
           </div>
 
@@ -406,12 +417,12 @@ export function LoginCard({
             type="submit"
             variant="outline"
             disabled={isBusy || !hasSupabaseConfig}
-            className="min-h-[44px] w-full gap-2 rounded-xl border-border-strong bg-surface px-4 text-sm font-semibold text-ink-primary hover:bg-surface-subtle"
+            className="min-h-[46px] w-full gap-2 rounded-xl border-border-strong bg-surface-subtle/60 px-4 text-sm font-semibold text-ink-primary hover:bg-surface-subtle"
           >
             {pendingAction === "send" ? (
-              <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+              <SpinnerIcon className="size-4 animate-spin" />
             ) : (
-              <Mail aria-hidden="true" className="size-4" />
+              <MailIcon className="size-4" />
             )}
             <span>
               {pendingAction === "send"
@@ -419,9 +430,17 @@ export function LoginCard({
                 : "Kirim kode OTP"}
             </span>
           </Button>
-        </form>
+        </m.form>
       ) : (
-        <form onSubmit={handleVerifySubmit} noValidate className="space-y-4">
+        <m.form
+          key="otp-verify"
+          initial={{ opacity: 0, x: 8 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+          onSubmit={handleVerifySubmit}
+          noValidate
+          className="space-y-4"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-subtle px-3.5 py-2.5">
             <div className="min-w-0">
               <p className="text-xs font-medium text-ink-secondary">
@@ -477,10 +496,10 @@ export function LoginCard({
           <Button
             type="submit"
             disabled={isBusy || !hasSupabaseConfig || otpCode.length !== 6}
-            className="min-h-[44px] w-full gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-blue-primary-hover"
+            className="min-h-[46px] w-full gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-blue-primary-hover"
           >
             {pendingAction === "verify" ? (
-              <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+              <SpinnerIcon className="size-4 animate-spin" />
             ) : null}
             <span>
               {pendingAction === "verify"
@@ -497,9 +516,9 @@ export function LoginCard({
             className="min-h-[44px] w-full gap-2 rounded-xl border-border-strong bg-surface px-4 text-sm font-semibold text-ink-primary hover:bg-surface-subtle"
           >
             {pendingAction === "resend" ? (
-              <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+              <SpinnerIcon className="size-4 animate-spin" />
             ) : (
-              <RefreshCw aria-hidden="true" className="size-4" />
+              <RefreshIcon className="size-4" />
             )}
             <span className="tabular-nums">
               {pendingAction === "resend"
@@ -509,7 +528,7 @@ export function LoginCard({
                   : "Kirim ulang kode OTP"}
             </span>
           </Button>
-        </form>
+        </m.form>
       )}
     </section>
   );
