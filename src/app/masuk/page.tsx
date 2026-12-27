@@ -1,17 +1,19 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { LoginCard } from "@/components/auth/LoginCard";
+import { AuthFlow } from "@/components/auth/AuthFlow";
 import { getCurrentStudentRead } from "@/lib/auth/session";
 import { publicEnv } from "@/lib/config/env";
-import { sanitizeNextPath } from "@/lib/domain/validation";
+import {
+  needsStudentNimCompletion,
+  sanitizeNextPath,
+} from "@/lib/domain/validation";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Masuk",
   description:
-    "Masuk ke pinjam.in menggunakan akun Google atau kode OTP email aktif kamu.",
+    "Masuk ke pinjam.in dengan kode OTP email @student.ums.ac.id atau akun Google pribadi kamu.",
 };
 
 interface LoginPageProps {
@@ -39,11 +41,21 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
     publicEnv.supabaseUrl && publicEnv.supabasePublishableKey,
   );
 
-  let isAuthenticated = false;
+  let initialStep: "email" | "nim" = "email";
+  let initialEmail: string | null = null;
+  let shouldRedirect = false;
+
   if (hasSupabaseConfig) {
     try {
       const student = await getCurrentStudentRead();
-      isAuthenticated = student !== null;
+      if (student) {
+        if (needsStudentNimCompletion(student.email, student.profile.nim)) {
+          initialStep = "nim";
+          initialEmail = student.email;
+        } else {
+          shouldRedirect = true;
+        }
+      }
     } catch (error) {
       console.error(
         "[masuk] Failed to check student session:",
@@ -52,19 +64,16 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
     }
   }
 
-  if (isAuthenticated) {
+  if (shouldRedirect) {
     redirect(safeNext);
   }
 
   return (
-    <div className="flex flex-col items-center py-4 sm:py-8">
-      <LoginCard nextPath={safeNext} initialError={initialError} />
-      <Link
-        href="/"
-        className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-xl px-4 text-sm font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink-primary"
-      >
-        Kembali ke katalog
-      </Link>
-    </div>
+    <AuthFlow
+      nextPath={safeNext}
+      initialError={initialError}
+      initialStep={initialStep}
+      initialEmail={initialEmail}
+    />
   );
 }

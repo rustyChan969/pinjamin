@@ -752,61 +752,6 @@ export function EmptyLoansIllustration({ className }: IllustrationProps) {
   );
 }
 
-export function AuthBrandMark({ className }: IllustrationProps) {
-  return (
-    <svg
-      viewBox="0 0 48 48"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-      className={cn("size-12 shrink-0", className)}
-    >
-      <rect
-        x="2"
-        y="2"
-        width="44"
-        height="44"
-        rx="14"
-        fill="var(--blue-soft)"
-        stroke="var(--blue-soft-border)"
-        strokeWidth="1.5"
-      />
-      <rect
-        x="11"
-        y="11"
-        width="26"
-        height="26"
-        rx="6"
-        fill="var(--surface)"
-        stroke="var(--blue-primary)"
-        strokeWidth="2.1"
-      />
-      <path
-        d="M11 22H37M24 22V37"
-        stroke="var(--blue-primary)"
-        strokeWidth="1.9"
-      />
-      <rect
-        x="15.5"
-        y="15"
-        width="10"
-        height="3.2"
-        rx="1.6"
-        fill="var(--blue-primary)"
-      />
-      <circle cx="31.5" cy="16.6" r="1.8" fill="var(--illust-amber)" />
-      <circle cx="18" cy="29.5" r="2.1" fill="var(--sky-accent)" />
-      <path
-        d="M28.2 29.5L30.2 31.5L33.8 27.6"
-        stroke="var(--blue-primary)"
-        strokeWidth="2.1"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 export function CategoryArtwork({
   category,
   compact = false,

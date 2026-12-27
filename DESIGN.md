@@ -14,7 +14,7 @@
 - **Wordmark:** `pinjam.in` memakai `Bricolage Grotesque` (weight 800, tracking `-0.03em`) dengan `pinjam` berwarna Slate Ink (`#0F172A`) dan `.in` berwarna Royal Blue (`#1D4ED8`), dilengkapi *brand mark* loker kecil pada halaman Masuk.
 - **Tone & Micro-Copy (Bahasa Indonesia):**
   - Jelas, ringkas, ramah, langsung ke inti, dan konsisten memakai kosakata yang sama sepanjang alur (`Lanjut Periksa` -> `Konfirmasi [Pinjam / Pengembalian / Donasi]`).
-  - Selaras dengan autentikasi email terbuka (`open_email_auth`): menyebut **email aktif** (Gmail atau email kampus UMS, dengan NIM otomatis untuk `@student.ums.ac.id`).
+  - Selaras dengan autentikasi email terbuka (`open_email_auth`): menyebut **email aktif** (kode OTP untuk `@student.ums.ac.id` maupun email umum, plus Google untuk Gmail pribadi; NIM otomatis hanya untuk prefix `1 huruf + 9 angka` dan dilengkapi pasca-OTP untuk angkatan 26+).
   - Tanpa *em dash* (`—`), tanpa emoji dekoratif, tanpa pesan teknis internal (`NEXT_PUBLIC_*`, "mode pengembangan"), dan menghindari rantai pemisah middle-dot (`·`) yang berlebihan.
 
 ---
@@ -131,9 +131,10 @@ Seluruh ~28 ikon aplikasi dibangun sebagai sistem ikon internal di `src/componen
 - Pilihan kondisi pengembalian (`Baik` vs `Ada kendala`) memakai gaya *selectable option cards* lembut (tint semantik + indikator terpilih).
 - Layar Sukses (di Pinjam, Kembalikan, & Donasi) mengadopsi hierarki fokus tinggi (referensi #12): ilustrasi editorial organik di atas (bisa diketuk langsung untuk memutar ulang, tanpa tombol `"Putar ulang"`), blok **Kode Transaksi** besar yang bisa disalin **1-tap** dengan feedback centang + toast, lalu lokasi rak & tombol aksi bertumpuk rapi.
 
-### 5.6 Halaman Akun (`/akun`) & Halaman Riwayat (`/riwayat`)
-- **Halaman Akun (`/akun`):** Ringkas dan bersih tanpa daftar riwayat panjang. Berisi **Identity Pass Card** Royal Blue (`#1D4ED8`) dengan inisial, nama (klik langsung ke input jika belum diisi), email, NIM (jika ada), tombol keluar, serta bar kuota aktif `X / 3 unit`; diikuti **Data Profil** dan **Bantuan & Lokasi Rak**.
-- **Halaman Riwayat (`/riwayat`):** Diakses dari ikon Riwayat di sisi kanan header. Menampilkan tab filter `Semua` / `Pinjaman` / `Donasi` dengan daftar riwayat bergaya Revolut bersih per seksi.
+### 5.6 Halaman Akun (`/akun`), Riwayat (`/riwayat`), & Halaman Masuk Standalone (`/masuk`)
+- **Halaman Masuk Standalone (`/masuk`, Option A v2):** Tampil penuh tanpa `TopNav` dan `BottomNav` (hanya tautan `Kembali ke katalog` dan wordmark `pinjam.in`). Panggung atas Royal Blue diisi wajah maskot mata **flat vector playful tanpa outline hitam** (`MascotEyes`) dengan tatapan interaktif mengikuti input, ditemani **speech bubble menghadap ke atas** (`MascotSpeechBubble`) sebagai saluran tunggal seluruh sapaan, status OTP, error, dan arahan lengkapi NIM. Di bawahnya terdapat white bottom sheet ringkas berisi form Email OTP (utama untuk `@student.ums.ac.id` & email umum) + Google (untuk Gmail pribadi), 6 kotak OTP terpisah (`OtpPinInput`), serta tahap **Lengkapi NIM** pasca-OTP khusus akun `@student.ums.ac.id` angkatan 26+.
+- **Halaman Akun (`/akun`):** Untuk pengguna belum login (Opsi B), menampilkan kartu ajakan masuk ringkas (menuju `/masuk?next=%2Fakun`) + **Bantuan & Lokasi Rak**. Setelah login, berisi **Identity Pass Card** Royal Blue (`#1D4ED8`) dengan inisial, nama, email, NIM, tombol keluar, serta bar kuota aktif `X / 3 unit`; diikuti **Data Profil**, pintasan **Riwayat Pinjaman & Donasi**, dan **Bantuan & Lokasi Rak**.
+- **Halaman Riwayat (`/riwayat`):** Diakses dari ikon Riwayat di header atau pintasan di `/akun`. Menampilkan tab filter `Semua` / `Pinjaman` / `Donasi` dengan daftar riwayat bergaya Revolut bersih per seksi. Rute `/kembalikan`, `/donasi`, dan `/riwayat` langsung mengarahkan tamu ke `/masuk?next=...` lalu kembali ke tujuan setelah selesai masuk.
 
 ---
 
@@ -146,7 +147,7 @@ Seluruh ilustrasi memakai gaya **Editorial Ink Line-Art** (`#0F172A` tinta `2.2p
 4. `EmptySearchIllustration`: rak kosong bertingkat + kaca pembesar menyapu 1x.
 5. `EmptyCatalogIllustration` *(baru)*: rak kampus kosong yang ramah mengajak donasi pertama.
 6. `EmptyLoansIllustration` *(baru)*: loker rapi terkunci tenang menandakan tidak ada tanggungan pinjaman.
-7. `AuthBrandMark` *(baru)*: emblem loker `pinjam.in` untuk halaman Masuk.
+7. `MascotEyes` *(Option A v2)*: maskot mata flat playful tanpa outline hitam (bola mata putih, iris sky-blue, pupil navy dengan kilau ganda, alis kapsul lembut, jambul kecil, dan paruh amber) dengan tatapan reaktif dan speech bubble terpadu di halaman `/masuk`.
 8. `CategoryArtwork` *(baru)*: ilustrasi visual fallback per kategori (Elektronik & Kabel, Alat Tulis & Kuliah, Perlengkapan Harian, Lainnya) untuk kartu barang tanpa foto.
 
 ---
