@@ -36,6 +36,16 @@
   --illust-amber: #f59e0b;
   --illust-sky: #38bdf8;
 
+  /* Maskot & Halaman Masuk Standalone (Option A v2) */
+  --mascot-sclera: #ffffff;
+  --mascot-iris: #dbeafe;
+  --mascot-pupil: #0f172a;
+  --mascot-brow: #bfdbfe;
+  --mascot-tuft: #dbeafe;
+  --mascot-beak: #f59e0b;
+  --mascot-shadow: #1e40af;
+  --auth-wordmark-accent: #dbeafe;
+
   /* Overlay & Elevation */
   --backdrop-scrim: rgb(15 23 42 / 0.34);
   --shadow-overlay: 0 18px 36px -10px rgb(15 23 42 / 0.18);
@@ -93,6 +103,7 @@
   --color-status-danger-text: var(--status-danger-text);
   --color-illust-amber: var(--illust-amber);
   --color-illust-sky: var(--illust-sky);
+  --color-auth-wordmark-accent: var(--auth-wordmark-accent);
   --color-backdrop-scrim: var(--backdrop-scrim);
 
   /* Palette shadcn/ui */
@@ -471,12 +482,30 @@
   animation: pinjam-soft-settle 460ms var(--ease-out-expo) 80ms 1 both;
 }
 
+@keyframes pinjam-mascot-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.08);
+  }
+}
+
+.mascot-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pinjam-mascot-blink 4.6s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .filter-backdrop,
   .filter-overlay-panel {
     transition-duration: 0.01ms !important;
   }
 
+  .mascot-blink,
   .animate-cart-bump,
   .animate-cart-shake,
   .animate-card-pop,

@@ -998,6 +998,45 @@ export function MailIcon({
   );
 }
 
+export function IdCardIcon({
+  strokeWidth = 1.9,
+  className,
+  ...props
+}: PinjamIconProps) {
+  return (
+    <svg {...iconSvgProps(className, props)}>
+      <rect
+        x="3.5"
+        y="5.5"
+        width="17"
+        height="13"
+        rx="2.6"
+        stroke="currentColor"
+        strokeWidth={strokeWidth}
+      />
+      <circle
+        cx="9"
+        cy="10.8"
+        r="1.8"
+        stroke="currentColor"
+        strokeWidth={strokeWidth}
+      />
+      <path
+        d="M6.4 15.6C6.9 14.3 7.8 13.7 9 13.7C10.2 13.7 11.1 14.3 11.6 15.6"
+        stroke="currentColor"
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+      />
+      <path
+        d="M14 10.2H17.6M14 13.8H16.8"
+        stroke="currentColor"
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 export function ChevronDownIcon({
   strokeWidth = 2,
   className,
