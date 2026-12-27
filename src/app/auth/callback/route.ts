@@ -1,5 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isValidEmail, sanitizeNextPath } from "@/lib/domain/validation";
+import {
+  isUmsStudentEmail,
+  isValidEmail,
+  needsStudentNimCompletion,
+  normalizeEmail,
+  sanitizeNextPath,
+} from "@/lib/domain/validation";
 import { createRouteSupabaseClient } from "@/lib/supabase/server";
 
 function redirectWithoutCache(url: URL) {
@@ -33,6 +39,30 @@ export async function GET(request: NextRequest) {
     return applyCookies(
       NextResponse.redirect(new URL("/masuk?error=invalid_domain", request.url)),
     );
+  }
+
+  const normalizedEmail = normalizeEmail(data.user.email ?? "");
+  if (isUmsStudentEmail(normalizedEmail)) {
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("nim")
+      .eq("id", data.user.id)
+      .maybeSingle();
+
+    const needsNim = profileError
+      ? needsStudentNimCompletion(normalizedEmail, null)
+      : needsStudentNimCompletion(
+          normalizedEmail,
+          typeof profile?.nim === "string" ? profile.nim : null,
+        );
+
+    if (needsNim) {
+      return applyCookies(
+        NextResponse.redirect(
+          new URL(`/masuk?next=${encodeURIComponent(safeNext)}`, request.url),
+        ),
+      );
+    }
   }
 
   return applyCookies(NextResponse.redirect(new URL(safeNext, request.url)));

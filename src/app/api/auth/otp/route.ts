@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
+  isUmsStudentEmail,
   isValidEmail,
+  needsStudentNimCompletion,
   normalizeEmail,
   otpRequestSchema,
   otpVerifySchema,
@@ -139,12 +141,31 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const normalizedEmail = normalizeEmail(data.user.email ?? parsed.data.email);
+    let needsNim = false;
+
+    if (isUmsStudentEmail(normalizedEmail)) {
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("nim")
+        .eq("id", data.user.id)
+        .maybeSingle();
+
+      needsNim = profileError
+        ? needsStudentNimCompletion(normalizedEmail, null)
+        : needsStudentNimCompletion(
+            normalizedEmail,
+            typeof profile?.nim === "string" ? profile.nim : null,
+          );
+    }
+
     return applyCookies(
       NextResponse.json(
         {
           ok: true,
-          email: normalizeEmail(data.user.email ?? parsed.data.email),
+          email: normalizedEmail,
           userId: data.user.id,
+          needsNim,
         },
         { status: 200 },
       ),

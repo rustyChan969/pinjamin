@@ -113,6 +113,7 @@ function makeJsonRequest(body: unknown): NextRequest {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockMaybeSingle.mockReset();
   lastServerCookies = null;
   mockCookieStore.getAll.mockReturnValue([]);
   setTestSupabaseEnv();
@@ -277,6 +278,10 @@ describe("POST /api/auth/otp", () => {
   });
 
   it("verifies OTP, attaches auth cookies and anti-cache headers on 200", async () => {
+    mockMaybeSingle.mockResolvedValueOnce({
+      data: { nim: "l200250268" },
+      error: null,
+    });
     mockAuth.verifyOtp.mockImplementation(async () => {
       lastServerCookies?.setAll?.(
         [
@@ -312,6 +317,7 @@ describe("POST /api/auth/otp", () => {
     expect(response.status).toBe(200);
     expect(json.ok).toBe(true);
     expect(json.userId).toBe("user-1");
+    expect(json.needsNim).toBe(false);
     expect(mockAuth.verifyOtp).toHaveBeenCalledWith({
       email: "l200250268@student.ums.ac.id",
       token: "123456",
@@ -320,6 +326,73 @@ describe("POST /api/auth/otp", () => {
     expect(response.cookies.get("sb-auth-token")?.value).toBe("session-value");
     expect(response.headers.get("cache-control")).toContain("no-store");
     expect(response.headers.get("pragma")).toBe("no-cache");
+  });
+
+  it("returns needsNim=true for angkatan 26+ UMS email with empty or non-NIM profile", async () => {
+    mockMaybeSingle.mockResolvedValueOnce({
+      data: { nim: "" },
+      error: null,
+    });
+    mockAuth.verifyOtp.mockResolvedValueOnce({
+      data: {
+        user: { id: "user-26", email: "say22777@student.ums.ac.id" },
+      },
+      error: null,
+    });
+
+    const emptyRes = await otpPost(
+      makeJsonRequest({
+        action: "verify",
+        email: "say22777@student.ums.ac.id",
+        token: "123456",
+      }),
+    );
+    const emptyJson = await emptyRes.json();
+    expect(emptyRes.status).toBe(200);
+    expect(emptyJson.needsNim).toBe(true);
+
+    mockMaybeSingle.mockResolvedValueOnce({
+      data: { nim: "say22777" },
+      error: null,
+    });
+    mockAuth.verifyOtp.mockResolvedValueOnce({
+      data: {
+        user: { id: "user-26-legacy", email: "say22777@student.ums.ac.id" },
+      },
+      error: null,
+    });
+
+    const legacyRes = await otpPost(
+      makeJsonRequest({
+        action: "verify",
+        email: "say22777@student.ums.ac.id",
+        token: "123456",
+      }),
+    );
+    const legacyJson = await legacyRes.json();
+    expect(legacyRes.status).toBe(200);
+    expect(legacyJson.needsNim).toBe(true);
+  });
+
+  it("returns needsNim=false for general Gmail accounts after OTP verify", async () => {
+    mockAuth.verifyOtp.mockResolvedValueOnce({
+      data: {
+        user: { id: "user-gmail-otp", email: "pengguna@gmail.com" },
+      },
+      error: null,
+    });
+
+    const response = await otpPost(
+      makeJsonRequest({
+        action: "verify",
+        email: "pengguna@gmail.com",
+        token: "123456",
+      }),
+    );
+    const json = await response.json();
+    expect(response.status).toBe(200);
+    expect(json.needsNim).toBe(false);
+    expect(mockFrom).not.toHaveBeenCalled();
   });
 
   it("signs out and returns 403 if verifyOtp returns an invalid or missing user email", async () => {
@@ -562,7 +635,11 @@ describe("GET /auth/callback", () => {
     expect(response.cookies.get("sb-auth-token")?.value).toBe("valid-gmail-session");
   });
 
-  it("preserves safe internal next path for valid UMS accounts", async () => {
+  it("preserves safe internal next path for valid UMS accounts with valid NIM", async () => {
+    mockMaybeSingle.mockResolvedValueOnce({
+      data: { nim: "l200250268" },
+      error: null,
+    });
     mockAuth.exchangeCodeForSession.mockResolvedValue({
       data: {
         user: { id: "user-ums", email: "l200250268@student.ums.ac.id" },
@@ -578,6 +655,29 @@ describe("GET /auth/callback", () => {
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toBe(
       "https://pinjam.test/kembalikan?tab=1",
+    );
+  });
+
+  it("redirects UMS angkatan 26+ accounts missing valid NIM to /masuk preserving next", async () => {
+    mockMaybeSingle.mockResolvedValueOnce({
+      data: { nim: "" },
+      error: null,
+    });
+    mockAuth.exchangeCodeForSession.mockResolvedValue({
+      data: {
+        user: { id: "user-ums-26", email: "say22777@student.ums.ac.id" },
+      },
+      error: null,
+    });
+
+    const request = new NextRequest(
+      "https://pinjam.test/auth/callback?code=oauth-code-790&next=/kembalikan",
+    );
+    const response = await callbackGet(request);
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(
+      "https://pinjam.test/masuk?next=%2Fkembalikan",
     );
   });
 
