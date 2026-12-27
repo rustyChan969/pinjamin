@@ -2,15 +2,20 @@ import { describe, expect, it } from "vitest";
 import {
   createLoanSchema,
   donateItemSchema,
+  extractAutoNimFromEmail,
   extractNimFromEmail,
   isOwnedStoragePhotoUrl,
   isUmsStudentEmail,
   isValidEmail,
+  isValidUmsNim,
+  needsStudentNimCompletion,
   normalizeEmail,
+  normalizeNim,
   otpRequestSchema,
   otpVerifySchema,
   returnItemsSchema,
   sanitizeNextPath,
+  umsNimSchema,
 } from "@/lib/domain/validation";
 
 const ITEM_ID_1 = "11111111-1111-4111-8111-111111111111";
@@ -47,6 +52,53 @@ describe("email normalization, UMS domain validation, and NIM extraction", () =>
     expect(isUmsStudentEmail("@student.ums.ac.id")).toBe(false);
     expect(isUmsStudentEmail("user@ums.ac.id")).toBe(false);
     expect(() => extractNimFromEmail("user@gmail.com")).toThrow();
+    expect(() => extractNimFromEmail("say22777@student.ums.ac.id")).toThrow();
+  });
+
+  it("validates 1-letter + 9-digit UMS NIM format and normalizes for storage", () => {
+    expect(isValidUmsNim("L200250268")).toBe(true);
+    expect(isValidUmsNim("  l200260001 ")).toBe(true);
+    expect(isValidUmsNim("say22777")).toBe(false);
+    expect(isValidUmsNim("1200250268")).toBe(false);
+    expect(isValidUmsNim("L20025026")).toBe(false);
+    expect(isValidUmsNim("L2002502689")).toBe(false);
+    expect(isValidUmsNim("")).toBe(false);
+    expect(normalizeNim("  L200260001 ")).toBe("l200260001");
+  });
+
+  it("auto-extracts NIM only for legacy 1-letter + 9-digit UMS prefixes", () => {
+    expect(extractAutoNimFromEmail("  L200250268@Student.UMS.ac.id ")).toBe(
+      "L200250268",
+    );
+    expect(extractAutoNimFromEmail("say22777@student.ums.ac.id")).toBeNull();
+    expect(extractAutoNimFromEmail("user@gmail.com")).toBeNull();
+  });
+
+  it("detects when UMS student accounts need post-OTP NIM completion", () => {
+    expect(needsStudentNimCompletion("say22777@student.ums.ac.id", "")).toBe(
+      true,
+    );
+    expect(
+      needsStudentNimCompletion("say22777@student.ums.ac.id", "say22777"),
+    ).toBe(true);
+    expect(
+      needsStudentNimCompletion("l200250268@student.ums.ac.id", "l200250268"),
+    ).toBe(false);
+    expect(needsStudentNimCompletion("user@gmail.com", "")).toBe(false);
+  });
+
+  it("validates and normalizes student NIM via umsNimSchema", () => {
+    const valid = umsNimSchema.safeParse("  L200260001 ");
+    expect(valid.success).toBe(true);
+    if (valid.success) {
+      expect(valid.data).toBe("l200260001");
+    }
+
+    const invalid = umsNimSchema.safeParse("say22777");
+    expect(invalid.success).toBe(false);
+    if (!invalid.success) {
+      expect(invalid.error.issues[0]?.message).toContain("L200260001");
+    }
   });
 });
 

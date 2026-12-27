@@ -10,6 +10,7 @@ import { isValidCalendarDate } from "./dates";
 
 const ESCAPED_UMS_DOMAIN = UMS_EMAIL_DOMAIN.replaceAll(".", "\\.");
 const UMS_STUDENT_EMAIL_REGEX = new RegExp(`^[a-z0-9._%+-]+@${ESCAPED_UMS_DOMAIN}$`);
+const UMS_NIM_REGEX = /^[a-z][0-9]{9}$/i;
 const VALID_EMAIL_REGEX = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/;
 
 const MAX_HTTP_URL_LENGTH = 2048;
@@ -133,13 +134,44 @@ export function isUmsStudentEmail(email: string): boolean {
   return UMS_STUDENT_EMAIL_REGEX.test(normalizeEmail(email));
 }
 
-export function extractNimFromEmail(email: string): string {
+export function normalizeNim(nim: string): string {
+  return nim.trim().toLowerCase();
+}
+
+export function isValidUmsNim(nim: string): boolean {
+  return UMS_NIM_REGEX.test(nim.trim());
+}
+
+export function extractAutoNimFromEmail(email: string): string | null {
   const normalized = normalizeEmail(email);
   if (!isUmsStudentEmail(normalized)) {
-    throw new Error(`Email harus menggunakan domain @${UMS_EMAIL_DOMAIN}.`);
+    return null;
   }
   const [localPart] = normalized.split("@");
+  if (!isValidUmsNim(localPart)) {
+    return null;
+  }
   return localPart.toUpperCase();
+}
+
+export function needsStudentNimCompletion(
+  email: string,
+  nim: string | null | undefined,
+): boolean {
+  if (!isUmsStudentEmail(email)) {
+    return false;
+  }
+  return !isValidUmsNim(nim ?? "");
+}
+
+export function extractNimFromEmail(email: string): string {
+  const nim = extractAutoNimFromEmail(email);
+  if (!nim) {
+    throw new Error(
+      `Email harus menggunakan format NIM valid pada domain @${UMS_EMAIL_DOMAIN}.`,
+    );
+  }
+  return nim;
 }
 
 const INTERNAL_ORIGIN = "https://pinjam.invalid";
@@ -179,6 +211,15 @@ export const fullNameSchema = z
     FULL_NAME_MAX_LENGTH,
     `Nama lengkap maksimal ${FULL_NAME_MAX_LENGTH} karakter.`,
   );
+
+export const umsNimSchema = z
+  .string({ error: "NIM mahasiswa wajib diisi." })
+  .trim()
+  .refine(
+    isValidUmsNim,
+    "Format NIM harus 1 huruf diikuti 9 angka, contoh L200260001.",
+  )
+  .transform(normalizeNim);
 
 const optionalFullNameSchema = fullNameSchema.optional();
 
