@@ -1,11 +1,20 @@
 "use client";
 
-import { useEffect, useRef, type ClipboardEvent, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type KeyboardEvent,
+} from "react";
 import { m, useAnimate, useReducedMotion } from "motion/react";
 import {
-  applyOtpDigitAt,
   applyOtpPaste,
+  applyOtpSlotBackspace,
+  applyOtpSlotInput,
+  fromOtpSlots,
   OTP_LENGTH,
+  toOtpSlots,
 } from "@/components/auth/otp-pin-helpers";
 import { cn } from "@/lib/utils";
 
@@ -37,7 +46,16 @@ export function OtpPinInput({
   const lastShakeRef = useRef(0);
   const prefersReducedMotion = useReducedMotion();
 
-  const normalized = value.replace(/\D/g, "").slice(0, OTP_LENGTH);
+  const [slots, setSlots] = useState<string[]>(() => toOtpSlots(value));
+  const [activeSlot, setActiveSlot] = useState<number | null>(null);
+
+  const normalizedProp = value.replace(/\D/g, "").slice(0, OTP_LENGTH);
+  const displayedSlots =
+    normalizedProp === "" && fromOtpSlots(slots) !== ""
+      ? toOtpSlots("")
+      : fromOtpSlots(slots) === normalizedProp
+        ? slots
+        : toOtpSlots(normalizedProp);
 
   useEffect(() => {
     if (
@@ -62,20 +80,15 @@ export function OtpPinInput({
     inputRefs.current[clamped]?.select();
   }
 
-  function handleChange(index: number, rawInput: string) {
-    const digits = rawInput.replace(/\D/g, "");
-    if (digits.length > 1) {
-      const pasted = applyOtpPaste(rawInput);
-      onChange(pasted);
-      focusSlot(Math.min(pasted.length, OTP_LENGTH - 1));
-      return;
-    }
+  function commitSlots(nextSlots: string[], nextFocusIndex: number) {
+    setSlots(nextSlots);
+    onChange(fromOtpSlots(nextSlots));
+    focusSlot(nextFocusIndex);
+  }
 
-    const next = applyOtpDigitAt(normalized, index, digits);
-    onChange(next);
-    if (digits.length === 1 && index < OTP_LENGTH - 1) {
-      focusSlot(index + 1);
-    }
+  function handleChange(index: number, rawInput: string) {
+    const result = applyOtpSlotInput(displayedSlots, index, rawInput);
+    commitSlots(result.slots, result.nextFocusIndex);
   }
 
   function handleKeyDown(
@@ -84,13 +97,8 @@ export function OtpPinInput({
   ) {
     if (event.key === "Backspace") {
       event.preventDefault();
-      if (normalized[index]) {
-        onChange(applyOtpDigitAt(normalized, index, ""));
-        focusSlot(index);
-      } else if (index > 0) {
-        onChange(applyOtpDigitAt(normalized, index - 1, ""));
-        focusSlot(index - 1);
-      }
+      const result = applyOtpSlotBackspace(displayedSlots, index);
+      commitSlots(result.slots, result.nextFocusIndex);
       return;
     }
 
@@ -112,9 +120,10 @@ export function OtpPinInput({
     if (pasted.length === 0) {
       return;
     }
-    onChange(pasted);
-    focusSlot(Math.min(pasted.length, OTP_LENGTH - 1));
+    commitSlots(toOtpSlots(pasted), Math.min(pasted.length, OTP_LENGTH - 1));
   }
+
+  const firstEmptySlot = displayedSlots.findIndex((digit) => digit === "");
 
   return (
     <m.div
@@ -124,9 +133,12 @@ export function OtpPinInput({
       className="grid grid-cols-6 gap-2"
     >
       {SLOT_INDICES.map((index) => {
-        const digit = normalized[index] ?? "";
+        const digit = displayedSlots[index] ?? "";
         const isFilled = digit.length > 0;
-        const isNextActive = index === Math.min(normalized.length, OTP_LENGTH - 1);
+        const isHighlighted =
+          activeSlot === index ||
+          (activeSlot === null &&
+            index === (firstEmptySlot === -1 ? OTP_LENGTH - 1 : firstEmptySlot));
 
         return (
           <input
@@ -138,7 +150,6 @@ export function OtpPinInput({
             type="text"
             inputMode="numeric"
             pattern="[0-9]*"
-            maxLength={OTP_LENGTH}
             autoComplete={index === 0 ? "one-time-code" : "off"}
             value={digit}
             disabled={disabled}
@@ -148,18 +159,24 @@ export function OtpPinInput({
             onChange={(event) => handleChange(index, event.target.value)}
             onKeyDown={(event) => handleKeyDown(index, event)}
             onPaste={handlePaste}
-            onFocus={() => onFocusIndexChange?.(index)}
-            onBlur={() => onFocusIndexChange?.(null)}
+            onFocus={() => {
+              setActiveSlot(index);
+              onFocusIndexChange?.(index);
+            }}
+            onBlur={() => {
+              setActiveSlot(null);
+              onFocusIndexChange?.(null);
+            }}
             className={cn(
               "h-[52px] min-h-[44px] w-full rounded-xl border text-center font-heading text-xl font-bold tabular-nums outline-none transition-colors",
               "focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25",
               hasError
                 ? "border-status-danger-text/60 bg-status-danger-bg/40 text-status-danger-text"
-                : isFilled
-                  ? "border-border-strong bg-surface text-ink-primary"
-                  : isNextActive
-                    ? "border-primary/60 bg-surface text-ink-primary"
-                    : "border-border bg-surface-subtle text-ink-primary",
+                : isHighlighted
+                  ? "border-primary bg-blue-soft/30 text-ink-primary"
+                  : isFilled
+                    ? "border-border-strong bg-surface text-ink-primary"
+                    : "border-border-strong bg-surface text-ink-primary",
               disabled && "opacity-60",
             )}
           />

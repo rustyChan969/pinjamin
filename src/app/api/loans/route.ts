@@ -3,7 +3,10 @@ import { getCurrentStudent } from "@/lib/auth/session";
 import { invalidateCatalogCache } from "@/lib/catalog/cache";
 import { MAX_BORROW_DAYS } from "@/lib/domain/constants";
 import { isValidDueDateWib } from "@/lib/domain/dates";
-import { createLoanSchema } from "@/lib/domain/validation";
+import {
+  createLoanSchema,
+  needsStudentNimCompletion,
+} from "@/lib/domain/validation";
 import {
   EmailSendError,
   getEmailDeliveryStatus,
@@ -112,6 +115,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         code: "UNAUTHENTICATED",
       },
       401,
+    );
+  }
+
+  if (needsStudentNimCompletion(student.email, student.profile.nim)) {
+    return jsonNoStore(
+      {
+        error: "Lengkapi NIM mahasiswa kamu terlebih dahulu sebelum meminjam.",
+        code: "NIM_REQUIRED",
+      },
+      403,
     );
   }
 

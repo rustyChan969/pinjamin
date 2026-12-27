@@ -5,6 +5,7 @@ import { publicEnv } from "@/lib/config/env";
 import {
   donateItemSchema,
   isOwnedStoragePhotoUrl,
+  needsStudentNimCompletion,
 } from "@/lib/domain/validation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { Item } from "@/types/database";
@@ -35,6 +36,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         code: "UNAUTHENTICATED",
       },
       401,
+    );
+  }
+
+  if (needsStudentNimCompletion(student.email, student.profile.nim)) {
+    return jsonNoStore(
+      {
+        error: "Lengkapi NIM mahasiswa kamu terlebih dahulu sebelum mendonasikan barang.",
+        code: "NIM_REQUIRED",
+      },
+      403,
     );
   }
 

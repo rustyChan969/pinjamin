@@ -32,11 +32,11 @@ import { POST } from "@/app/api/donations/route";
 
 const TEST_STUDENT_WITH_NAME = {
   userId: "00000000-0000-4000-8000-0000000000aa",
-  email: "mahasiswa.uji@student.ums.ac.id",
+  email: "l200250268@student.ums.ac.id",
   profile: {
     id: "00000000-0000-4000-8000-0000000000aa",
-    email: "mahasiswa.uji@student.ums.ac.id",
-    nim: "mahasiswa.uji",
+    email: "l200250268@student.ums.ac.id",
+    nim: "l200250268",
     full_name: "Mahasiswa Uji",
     role: "student" as const,
     created_at: "2026-12-20T00:00:00Z",
@@ -121,6 +121,33 @@ afterEach(() => {
 });
 
 describe("POST /api/donations", () => {
+  it("returns 403 NIM_REQUIRED when angkatan 26+ UMS student has not completed NIM", async () => {
+    mockGetCurrentStudent.mockResolvedValue({
+      ...TEST_STUDENT_WITH_NAME,
+      email: "say22777@student.ums.ac.id",
+      profile: {
+        ...TEST_STUDENT_WITH_NAME.profile,
+        email: "say22777@student.ums.ac.id",
+        nim: "",
+      },
+    });
+
+    const response = await POST(
+      makeDonationRequest({
+        photoUrl: VALID_PHOTO_URL,
+        name: "Kabel HDMI Uji",
+        category: "Elektronik & Kabel",
+        quantity: 1,
+        condition: "Baik / Layak Pakai",
+      }),
+    );
+    const json = await response.json();
+
+    expect(response.status).toBe(403);
+    expect(json.code).toBe("NIM_REQUIRED");
+    expect(mockFrom).not.toHaveBeenCalled();
+  });
+
   it("returns 401 with private no-store when unauthenticated", async () => {
     mockGetCurrentStudent.mockResolvedValue(null);
 

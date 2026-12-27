@@ -161,7 +161,7 @@ describe("POST /api/profile/nim", () => {
     expect(json).toEqual({ nim: "L200260001" });
   });
 
-  it("maps 42501 trigger rejection to 409 and unexpected DB errors to 500 without PII", async () => {
+  it("maps 42501 trigger rejection to 409, 23505 duplicate NIM to 409, permission 42501 to 503, and unexpected DB errors to 500 without PII", async () => {
     const consoleErrorSpy = vi
       .spyOn(console, "error")
       .mockImplementation(() => {});
@@ -171,7 +171,27 @@ describe("POST /api/profile/nim", () => {
     });
 
     const immutableRes = await POST(makePostRequest({ nim: "L200260001" }));
+    const immutableJson = await immutableRes.json();
     expect(immutableRes.status).toBe(409);
+    expect(immutableJson.code).toBe("NIM_ALREADY_SET");
+
+    mockSingle.mockResolvedValueOnce({
+      data: null,
+      error: { code: "23505", message: "duplicate key value violates unique constraint" },
+    });
+
+    const duplicateRes = await POST(makePostRequest({ nim: "L200260001" }));
+    const duplicateJson = await duplicateRes.json();
+    expect(duplicateRes.status).toBe(409);
+    expect(duplicateJson.code).toBe("NIM_ALREADY_TAKEN");
+
+    mockSingle.mockResolvedValueOnce({
+      data: null,
+      error: { code: "42501", message: "permission denied for table profiles" },
+    });
+
+    const permRes = await POST(makePostRequest({ nim: "L200260001" }));
+    expect(permRes.status).toBe(503);
 
     mockSingle.mockResolvedValueOnce({
       data: null,

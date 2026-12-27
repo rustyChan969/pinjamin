@@ -92,13 +92,36 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const code = error.code ?? "unknown";
     console.error("[profile/nim] update nim failed:", code);
 
-    if (error.code === "42501") {
+    if (error.code === "23505") {
       return jsonNoStore(
         {
-          error: "NIM tidak dapat diubah karena sudah tercatat di profil.",
-          code: "NIM_ALREADY_SET",
+          error:
+            "NIM ini sudah terdaftar pada akun lain. Periksa kembali NIM kamu atau hubungi pengelola.",
+          code: "NIM_ALREADY_TAKEN",
         },
         409,
+      );
+    }
+
+    if (error.code === "42501") {
+      if (
+        typeof error.message === "string" &&
+        error.message.includes("IMMUTABLE_PROFILE_FIELD")
+      ) {
+        return jsonNoStore(
+          {
+            error: "NIM tidak dapat diubah karena sudah tercatat di profil.",
+            code: "NIM_ALREADY_SET",
+          },
+          409,
+        );
+      }
+      return jsonNoStore(
+        {
+          error:
+            "Layanan pengisian NIM belum aktif di basis data. Terapkan migrasi terbaru terlebih dahulu.",
+        },
+        503,
       );
     }
 

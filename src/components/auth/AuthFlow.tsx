@@ -702,7 +702,6 @@ export function AuthFlow({
                       type="text"
                       autoCapitalize="characters"
                       autoComplete="off"
-                      maxLength={10}
                       value={nimInput}
                       onFocus={() => setFocusedField("nim")}
                       onBlur={() => setFocusedField(null)}

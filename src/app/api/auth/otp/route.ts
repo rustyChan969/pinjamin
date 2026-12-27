@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
+  extractAutoNimFromEmail,
   isUmsStudentEmail,
   isValidEmail,
   needsStudentNimCompletion,
@@ -152,7 +153,10 @@ export async function POST(request: NextRequest) {
         .maybeSingle();
 
       needsNim = profileError
-        ? needsStudentNimCompletion(normalizedEmail, null)
+        ? needsStudentNimCompletion(
+            normalizedEmail,
+            extractAutoNimFromEmail(normalizedEmail),
+          )
         : needsStudentNimCompletion(
             normalizedEmail,
             typeof profile?.nim === "string" ? profile.nim : null,

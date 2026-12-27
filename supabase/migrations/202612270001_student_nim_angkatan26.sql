@@ -66,6 +66,11 @@ WHERE lower(btrim(email)) ~ '^[a-z0-9._%+-]+@student\.ums\.ac\.id$'
   AND nim <> ''
   AND lower(btrim(nim)) !~ '^[a-z][0-9]{9}$';
 
+-- Prevent two accounts from claiming the same non-empty student NIM.
+CREATE UNIQUE INDEX IF NOT EXISTS profiles_nim_unique_valid_idx
+  ON public.profiles (lower(nim))
+  WHERE nim <> '';
+
 -- =============================================================================
 -- 3. ALLOW ONE-TIME VALID NIM COMPLETION FOR @student.ums.ac.id ACCOUNTS
 -- =============================================================================

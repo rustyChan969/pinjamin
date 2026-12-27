@@ -374,6 +374,52 @@ describe("POST /api/auth/otp", () => {
     expect(legacyJson.needsNim).toBe(true);
   });
 
+  it("returns needsNim=false on transient profile query error for legacy 1-letter 9-digit UMS emails, and true for angkatan 26+", async () => {
+    mockMaybeSingle.mockResolvedValueOnce({
+      data: null,
+      error: { code: "PGRST000", message: "temporary timeout" },
+    });
+    mockAuth.verifyOtp.mockResolvedValueOnce({
+      data: {
+        user: { id: "user-legacy-err", email: "l200250268@student.ums.ac.id" },
+      },
+      error: null,
+    });
+
+    const legacyRes = await otpPost(
+      makeJsonRequest({
+        action: "verify",
+        email: "l200250268@student.ums.ac.id",
+        token: "123456",
+      }),
+    );
+    const legacyJson = await legacyRes.json();
+    expect(legacyRes.status).toBe(200);
+    expect(legacyJson.needsNim).toBe(false);
+
+    mockMaybeSingle.mockResolvedValueOnce({
+      data: null,
+      error: { code: "PGRST000", message: "temporary timeout" },
+    });
+    mockAuth.verifyOtp.mockResolvedValueOnce({
+      data: {
+        user: { id: "user-26-err", email: "say22777@student.ums.ac.id" },
+      },
+      error: null,
+    });
+
+    const angkatan26Res = await otpPost(
+      makeJsonRequest({
+        action: "verify",
+        email: "say22777@student.ums.ac.id",
+        token: "123456",
+      }),
+    );
+    const angkatan26Json = await angkatan26Res.json();
+    expect(angkatan26Res.status).toBe(200);
+    expect(angkatan26Json.needsNim).toBe(true);
+  });
+
   it("returns needsNim=false for general Gmail accounts after OTP verify", async () => {
     mockAuth.verifyOtp.mockResolvedValueOnce({
       data: {
@@ -678,6 +724,29 @@ describe("GET /auth/callback", () => {
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toBe(
       "https://pinjam.test/masuk?next=%2Fkembalikan",
+    );
+  });
+
+  it("does not trap legacy valid-NIM UMS students on transient profile query error in callback", async () => {
+    mockMaybeSingle.mockResolvedValueOnce({
+      data: null,
+      error: { code: "PGRST000", message: "temporary timeout" },
+    });
+    mockAuth.exchangeCodeForSession.mockResolvedValue({
+      data: {
+        user: { id: "user-ums-legacy", email: "l200250268@student.ums.ac.id" },
+      },
+      error: null,
+    });
+
+    const request = new NextRequest(
+      "https://pinjam.test/auth/callback?code=oauth-code-791&next=/kembalikan",
+    );
+    const response = await callbackGet(request);
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(
+      "https://pinjam.test/kembalikan",
     );
   });
 
