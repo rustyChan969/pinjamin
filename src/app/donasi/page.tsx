@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { AlertCircleIcon } from "@/components/icons";
-import { LoginCard } from "@/components/auth/LoginCard";
 import { DonateForm } from "@/components/donate/DonateForm";
-import { NavBadgeSync } from "@/components/layout/NavBadgeProvider";
 import { getCurrentStudentRead } from "@/lib/auth/session";
 import { publicEnv } from "@/lib/config/env";
+import { needsStudentNimCompletion } from "@/lib/domain/validation";
 
 export const dynamic = "force-dynamic";
 
@@ -80,19 +80,8 @@ export default async function DonatePage() {
     );
   }
 
-  if (!student) {
-    return (
-      <>
-        <NavBadgeSync activeLoansCount={0} hasOverdue={false} />
-        <div className="py-2 sm:py-6">
-          <LoginCard
-            nextPath="/donasi"
-            heading="Masuk untuk mendonasikan barang"
-            description="Masuk dengan akun Google atau kode OTP email untuk mengunggah foto dan mencatat barang donasi."
-          />
-        </div>
-      </>
-    );
+  if (!student || needsStudentNimCompletion(student.email, student.profile.nim)) {
+    redirect("/masuk?next=%2Fdonasi");
   }
 
   return (

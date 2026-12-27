@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { AlertCircleIcon } from "@/components/icons";
-import { LoginCard } from "@/components/auth/LoginCard";
 import {
   HistoryView,
   type CompletedLoanSummary,
@@ -15,7 +15,10 @@ import type {
   ReturnCondition,
 } from "@/lib/domain/constants";
 import { getWibDateString } from "@/lib/domain/dates";
-import { isValidEmail } from "@/lib/domain/validation";
+import {
+  isValidEmail,
+  needsStudentNimCompletion,
+} from "@/lib/domain/validation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { ItemStatus, Profile } from "@/types/database";
 
@@ -145,22 +148,12 @@ export default async function HistoryPage() {
   }
 
   if (!claims) {
-    return (
-      <>
-        <NavBadgeSync activeLoansCount={0} hasOverdue={false} />
-        <div className="py-2 sm:py-6">
-          <LoginCard
-            nextPath="/riwayat"
-            heading="Masuk untuk melihat riwayat"
-            description="Catatan pinjaman selesai, dibatalkan, dan barang yang kamu donasikan tampil setelah kamu masuk."
-          />
-        </div>
-      </>
-    );
+    redirect("/masuk?next=%2Friwayat");
   }
 
   const todayWib = getWibDateString();
   let hasValidProfile = false;
+  let needsNim = false;
   let activeLoansCount = 0;
   let hasOverdue = false;
   let completedLoans: CompletedLoanSummary[] = [];
@@ -178,7 +171,7 @@ export default async function HistoryPage() {
     ] = await Promise.all([
       supabase
         .from("profiles")
-        .select("id, email")
+        .select("id, email, nim")
         .eq("id", claims.userId)
         .maybeSingle(),
       supabase
@@ -205,9 +198,13 @@ export default async function HistoryPage() {
         .limit(30),
     ]);
 
-    const profile = profileResult.data as Pick<Profile, "id" | "email"> | null;
+    const profile = profileResult.data as Pick<
+      Profile,
+      "id" | "email" | "nim"
+    > | null;
     if (!profileResult.error && profile && isValidEmail(profile.email)) {
       hasValidProfile = true;
+      needsNim = needsStudentNimCompletion(profile.email, profile.nim);
     }
 
     if (hasValidProfile) {
@@ -276,19 +273,8 @@ export default async function HistoryPage() {
     donationsError = donationsError ?? fallbackMessage;
   }
 
-  if (!hasValidProfile) {
-    return (
-      <>
-        <NavBadgeSync activeLoansCount={0} hasOverdue={false} />
-        <div className="py-2 sm:py-6">
-          <LoginCard
-            nextPath="/riwayat"
-            heading="Masuk untuk melihat riwayat"
-            description="Catatan pinjaman selesai, dibatalkan, dan barang yang kamu donasikan tampil setelah kamu masuk."
-          />
-        </div>
-      </>
-    );
+  if (!hasValidProfile || needsNim) {
+    redirect("/masuk?next=%2Friwayat");
   }
 
   return (

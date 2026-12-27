@@ -1,13 +1,17 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { AccountGuestCard } from "@/components/account/AccountGuestCard";
 import { AccountView } from "@/components/account/AccountView";
 import { HelpRackCard } from "@/components/account/HelpRackCard";
-import { LoginCard } from "@/components/auth/LoginCard";
 import { AlertCircleIcon } from "@/components/icons";
 import { NavBadgeSync } from "@/components/layout/NavBadgeProvider";
 import { getVerifiedClaims } from "@/lib/auth/session";
 import { publicEnv } from "@/lib/config/env";
 import { getWibDateString } from "@/lib/domain/dates";
-import { isValidEmail } from "@/lib/domain/validation";
+import {
+  isValidEmail,
+  needsStudentNimCompletion,
+} from "@/lib/domain/validation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { Profile } from "@/types/database";
 
@@ -120,11 +124,7 @@ export default async function AccountPage() {
       <>
         <NavBadgeSync activeLoansCount={0} hasOverdue={false} />
         <div className="mx-auto max-w-2xl space-y-5">
-          <LoginCard
-            nextPath="/akun"
-            heading="Masuk ke akun pinjam.in"
-            description="Masuk dengan Google atau kode OTP 6 digit ke email aktif untuk melihat kuota pinjaman dan profil akun."
-          />
+          <AccountGuestCard />
 
           <HelpRackCard
             rackLocation={rackLocation}
@@ -201,11 +201,7 @@ export default async function AccountPage() {
       <>
         <NavBadgeSync activeLoansCount={0} hasOverdue={false} />
         <div className="mx-auto max-w-2xl space-y-5">
-          <LoginCard
-            nextPath="/akun"
-            heading="Masuk ke akun pinjam.in"
-            description="Masuk dengan Google atau kode OTP 6 digit ke email aktif untuk melihat kuota pinjaman dan profil akun."
-          />
+          <AccountGuestCard />
 
           <HelpRackCard
             rackLocation={rackLocation}
@@ -215,6 +211,10 @@ export default async function AccountPage() {
         </div>
       </>
     );
+  }
+
+  if (needsStudentNimCompletion(profile.email, profile.nim)) {
+    redirect("/masuk?next=%2Fakun");
   }
 
   return (

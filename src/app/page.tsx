@@ -5,7 +5,10 @@ import { getVerifiedClaims } from "@/lib/auth/session";
 import { getPublishedCatalogItems } from "@/lib/catalog/cache";
 import { publicEnv } from "@/lib/config/env";
 import { getWibDateString } from "@/lib/domain/dates";
-import { isValidEmail } from "@/lib/domain/validation";
+import {
+  isValidEmail,
+  needsStudentNimCompletion,
+} from "@/lib/domain/validation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { Item, Profile } from "@/types/database";
 
@@ -42,6 +45,7 @@ export default async function HomePage() {
   let initialItems: Item[] = [];
   let catalogError: string | null = null;
   let isAuthenticated = false;
+  let needsNimCompletion = false;
   let studentEmail: string | null = null;
   let studentNim: string | null = null;
   let studentFullName: string | null = null;
@@ -99,6 +103,10 @@ export default async function HomePage() {
           isValidEmail(profile.email)
         ) {
           isAuthenticated = true;
+          needsNimCompletion = needsStudentNimCompletion(
+            profile.email,
+            profile.nim,
+          );
           studentEmail = claims.email;
           studentNim = profile.nim;
           studentFullName = profile.full_name;
@@ -155,6 +163,7 @@ export default async function HomePage() {
       <CatalogView
         initialItems={initialItems}
         isAuthenticated={isAuthenticated}
+        needsNimCompletion={needsNimCompletion}
         studentEmail={studentEmail}
         studentNim={studentNim}
         studentFullName={studentFullName}

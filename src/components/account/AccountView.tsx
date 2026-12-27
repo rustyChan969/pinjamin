@@ -9,6 +9,8 @@ import {
   AlertCircleIcon,
   AlertTriangleIcon,
   CheckCircleIcon,
+  ChevronDownIcon,
+  HistoryIcon,
   SignOutIcon,
   SpinnerIcon,
 } from "@/components/icons";
@@ -443,6 +445,32 @@ export function AccountView({
             </div>
           )}
         </form>
+      </section>
+
+      {/* Pintasan Riwayat */}
+      <section aria-label="Riwayat transaksi">
+        <Link
+          href="/riwayat"
+          className="group flex min-h-[60px] items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3.5 transition-colors hover:border-primary/40 hover:bg-blue-soft/40 sm:px-5"
+        >
+          <span className="flex min-w-0 items-center gap-3">
+            <span
+              aria-hidden="true"
+              className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-soft text-primary"
+            >
+              <HistoryIcon active className="size-5" />
+            </span>
+            <span className="min-w-0">
+              <span className="block font-heading text-sm font-bold text-ink-primary">
+                Riwayat Pinjaman &amp; Donasi
+              </span>
+              <span className="block text-xs text-ink-secondary">
+                Lihat catatan pinjaman selesai, dibatalkan, dan barang donasi.
+              </span>
+            </span>
+          </span>
+          <ChevronDownIcon className="size-4 shrink-0 -rotate-90 text-ink-secondary transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+        </Link>
       </section>
 
       <HelpRackCard

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { AlertCircleIcon } from "@/components/icons";
-import { LoginCard } from "@/components/auth/LoginCard";
 import { NavBadgeSync } from "@/components/layout/NavBadgeProvider";
 import {
   ReturnManager,
@@ -9,7 +9,10 @@ import {
 import { getVerifiedClaims } from "@/lib/auth/session";
 import { publicEnv } from "@/lib/config/env";
 import { getWibDateString } from "@/lib/domain/dates";
-import { isValidEmail } from "@/lib/domain/validation";
+import {
+  isValidEmail,
+  needsStudentNimCompletion,
+} from "@/lib/domain/validation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { LoanItem, LoanStatus, Profile } from "@/types/database";
 
@@ -142,30 +145,20 @@ export default async function ReturnsPage() {
   }
 
   if (!claims) {
-    return (
-      <>
-        <NavBadgeSync activeLoansCount={0} hasOverdue={false} />
-        <div className="py-2 sm:py-6">
-          <LoginCard
-            nextPath="/kembalikan"
-            heading="Masuk untuk mengelola pengembalian"
-            description="Daftar barang yang sedang kamu pinjam, pengembalian mandiri, dan pembatalan 15 menit pertama tersedia setelah kamu masuk."
-          />
-        </div>
-      </>
-    );
+    redirect("/masuk?next=%2Fkembalikan");
   }
 
   let initialLoans: OpenLoanWithItems[] = [];
   let loadError: string | null = null;
   let hasValidProfile = false;
+  let needsNim = false;
 
   try {
     const supabase = await createServerSupabaseClient();
     const [profileResult, loansResult] = await Promise.all([
       supabase
         .from("profiles")
-        .select("id, email")
+        .select("id, email, nim")
         .eq("id", claims.userId)
         .maybeSingle(),
       supabase
@@ -179,9 +172,13 @@ export default async function ReturnsPage() {
         .order("borrowed_at", { ascending: false }),
     ]);
 
-    const profile = profileResult.data as Pick<Profile, "id" | "email"> | null;
+    const profile = profileResult.data as Pick<
+      Profile,
+      "id" | "email" | "nim"
+    > | null;
     if (!profileResult.error && profile && isValidEmail(profile.email)) {
       hasValidProfile = true;
+      needsNim = needsStudentNimCompletion(profile.email, profile.nim);
     }
 
     if (hasValidProfile) {
@@ -225,19 +222,8 @@ export default async function ReturnsPage() {
       "Terjadi kendala saat menghubungkan ke basis data pinjaman. Silakan coba muat ulang halaman.";
   }
 
-  if (!hasValidProfile) {
-    return (
-      <>
-        <NavBadgeSync activeLoansCount={0} hasOverdue={false} />
-        <div className="py-2 sm:py-6">
-          <LoginCard
-            nextPath="/kembalikan"
-            heading="Masuk untuk mengelola pengembalian"
-            description="Daftar barang yang sedang kamu pinjam, pengembalian mandiri, dan pembatalan 15 menit pertama tersedia setelah kamu masuk."
-          />
-        </div>
-      </>
-    );
+  if (!hasValidProfile || needsNim) {
+    redirect("/masuk?next=%2Fkembalikan");
   }
 
   const activeLoansCount = initialLoans.length;

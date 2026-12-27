@@ -55,6 +55,7 @@ import type { Item } from "@/types/database";
 export interface CatalogViewProps {
   initialItems: Item[];
   isAuthenticated: boolean;
+  needsNimCompletion?: boolean;
   studentEmail?: string | null;
   studentNim?: string | null;
   studentFullName?: string | null;
@@ -98,6 +99,7 @@ const SORT_LABELS: Record<CatalogSortMode, string> = {
 export function CatalogView({
   initialItems,
   isAuthenticated,
+  needsNimCompletion = false,
   studentEmail = null,
   studentNim = null,
   studentFullName = null,
@@ -183,6 +185,12 @@ export function CatalogView({
             return liveItem !== undefined && liveItem.quantity_available > 0;
           });
 
+    if (isAuthenticated && needsNimCompletion && hasLiveCartItems) {
+      handledCheckoutParamRef.current = true;
+      router.replace("/masuk?next=%2F%3Fcheckout%3D1");
+      return;
+    }
+
     if (isAuthenticated && hasLiveCartItems) {
       if (checkoutFrameRef.current !== null) {
         return;
@@ -205,6 +213,7 @@ export function CatalogView({
   }, [
     cartHydrated,
     isAuthenticated,
+    needsNimCompletion,
     distinctCount,
     cartEntries,
     catalogError,
@@ -252,7 +261,7 @@ export function CatalogView({
   };
 
   const handleCheckoutClick = () => {
-    if (!isAuthenticated) {
+    if (!isAuthenticated || needsNimCompletion) {
       router.push("/masuk?next=%2F%3Fcheckout%3D1");
       return;
     }
